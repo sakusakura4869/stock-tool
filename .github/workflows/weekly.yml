@@ -7,6 +7,11 @@ on:
     - cron: "0 0 * * 6"
   # GitHubの画面から手動でも実行できるようにする
   workflow_dispatch:
+    # watchlist.csv を書き換えて保存したときにも実行する
+  push:
+    branches: [main]
+    paths:
+      - "watchlist.csv"
 
 # data.json を書き換えてコミットするための許可
 permissions:
