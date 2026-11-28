@@ -1,3 +1,4 @@
+import csv
 import json
 import math
 
@@ -7,15 +8,21 @@ import pandas as pd
 from datetime import date
 
 # ===== 見たい銘柄のリスト =====
-# 銘柄を増やすときは、ここに1行追加するだけ
-stocks = {
-    "7974.T": ("任天堂", "ゲーム"),
-    "6758.T": ("ソニー", "ゲーム"),
-    "9684.T": ("スクエニ", "ゲーム"),
-    "NVDA": ("NVIDIA", "AI"),
-    "8035.T": ("東京エレクトロン", "半導体"),
-    "6857.T": ("アドバンテスト", "半導体"),
-}
+# 銘柄を増やすときは、watchlist.csv に1行追加する
+def load_watchlist(path="watchlist.csv"):
+    stocks = {}
+    with open(path, encoding="utf-8-sig") as f:  # -sig：先頭の見えない印（BOM）があっても読める
+        for row in csv.DictReader(f):
+            code = (row.get("コード") or "").strip()
+            if not code:  # 空の行はとばす
+                continue
+            name = (row.get("名前") or code).strip()
+            sector = (row.get("分野") or "その他").strip()
+            role = (row.get("役割") or "監視").strip()
+            stocks[code] = (name, sector, role)
+    return stocks
+
+stocks = load_watchlist()
 
 # ===== 1銘柄を分析する関数 =====
 def analyze(code):
@@ -187,7 +194,7 @@ def make_reports(results, market_results):
 
 # ===== 全銘柄をまとめて分析 =====
 results = []
-for code, (name, sector) in stocks.items():
+for code, (name, sector, role) in stocks.items():
     data = analyze(code)
     data.update(get_events(code))
     if data["目標株価"]:
@@ -196,6 +203,7 @@ for code, (name, sector) in stocks.items():
     data["銘柄"] = name
     data["分野"] = sector
     data["コード"] = code
+    data["役割"] = role
     results.append(data)
 
 # ===== 市場の空気 =====
