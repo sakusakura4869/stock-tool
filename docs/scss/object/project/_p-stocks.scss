@@ -13,7 +13,12 @@
   }
 
   &__title {
-    font-size: 18px;
+    font-size: 15px;
+    color: $color-gold;
+
+    &::before {
+      content: "▶ ";
+    }
   }
 
   &__tabs {
@@ -25,16 +30,16 @@
   &__tab {
     min-height: 40px;
     padding: 8px 14px;
-    border: 1px solid $color-border;
-    border-radius: 999px;
-    background: $color-card;
-    color: $color-text;
+    border: 2px solid $color-border;
+    border-radius: 6px;
+    background: $color-bg;
+    color: $color-text-sub;
     font-size: 13px;
 
     &[aria-pressed="true"] {
-      background: $color-main;
-      border-color: $color-main;
-      color: #FFFFFF;
+      background: $color-green;
+      border-color: $color-green;
+      color: $color-on-color;
     }
   }
 
@@ -61,6 +66,10 @@
   }
 
   &__name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
     font-size: 16px;
   }
 
@@ -90,7 +99,7 @@
   // 保有中の損益・損切りライン
   &__holding {
     padding: 8px 10px;
-    border-radius: 10px;
+    border-radius: 6px;
     font-size: 12px;
     line-height: 1.6;
     background: $color-neutral-bg;
@@ -118,8 +127,8 @@
 
   &__note-text {
     padding: 8px 10px;
-    background: $color-sub-bg;
-    border-radius: 10px;
+    border: 2px solid $color-border;
+    border-radius: 6px;
     font-size: 12px;
     line-height: 1.55;
 

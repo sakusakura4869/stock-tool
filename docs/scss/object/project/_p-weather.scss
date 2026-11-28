@@ -1,0 +1,117 @@
+@use "../../foundation/variables" as *;
+@use "../../foundation/mixin" as *;
+
+// せかいのてんき（市場の空気）＋ 今週のチェックリスト
+.p-weather {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  &__now {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  // 天気のドット絵
+  &__icon {
+    flex: none;
+    width: 56px;
+    height: auto;
+  }
+
+  &__word {
+    font-size: 24px;
+    line-height: 1.2;
+  }
+
+  &__sub {
+    font-size: 11px;
+    color: $color-text-sub;
+  }
+
+  &__list {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @include mq {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  &__item {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 8px;
+    padding: 6px 10px;
+    border: 2px solid $color-border;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+
+  &__value {
+    font-size: 15px;
+  }
+
+  &__state {
+    &--up { color: $color-up; }
+    &--down { color: $color-down; }
+    &--warn { color: $color-gold; }
+    &--neutral { color: $color-text-sub; }
+  }
+
+  // チェックリスト
+  &__check {
+    padding: 10px 12px;
+    border: 2px solid $color-border;
+    border-radius: 6px;
+  }
+
+  &__check-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: $color-gold;
+  }
+
+  &__progress {
+    height: 12px;
+    margin: 8px 0;
+    background: $color-bg;
+    border: 2px solid $color-text;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  &__progress-fill {
+    width: 0;
+    height: 100%;
+    background: $color-green;
+    transition: width 0.3s;
+  }
+
+  &__check-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &__check-item {
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 2px solid $color-border;
+    border-radius: 6px;
+    background: $color-bg;
+    color: $color-text-sub;
+    font-size: 12px;
+
+    &[aria-pressed="true"] {
+      border-color: $color-green;
+      color: $color-green;
+    }
+  }
+}

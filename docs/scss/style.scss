@@ -11,15 +11,17 @@
 @use "object/component/c-badge";
 @use "object/component/c-button";
 @use "object/component/c-bar";
-@use "object/component/c-bubble";
+@use "object/component/c-dialog";
 @use "object/component/c-toast";
 @use "object/component/c-gloss";
 @use "object/component/c-switch";
 @use "object/component/c-mark";
+@use "object/component/c-icon";
 
 // ===== Project =====
+@use "object/project/p-room";
+@use "object/project/p-weather";
 @use "object/project/p-status";
-@use "object/project/p-scene";
 @use "object/project/p-reports";
 @use "object/project/p-holdings";
 @use "object/project/p-stocks";

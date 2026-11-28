@@ -1,22 +1,35 @@
-// ===== 色 =====
-$color-bg: #F5EFE8;        // ラテ（背景）
-$color-card: #FFFDF9;      // カード
-$color-sub-bg: #F8F2EB;    // カードの中の薄い背景
-$color-border: #E8DDD1;    // 線
-$color-text: #3B2A20;      // エスプレッソ（文字）
-$color-text-sub: #7A6A5E;  // 補足の文字
-$color-main: #8B5E3C;      // モカ（メイン）
-$color-main-dark: #6B4226; // モカ（濃い）
-$color-up: #3E5A6B;        // 上昇（くすみブルー）
-$color-up-bg: #E3EBEF;
-$color-down: #9A4E26;      // 下落（キャラメル）
-$color-down-bg: #F6E4D7;
-$color-neutral: #5C4A3D;
-$color-neutral-bg: #EFE8E0;
-$color-line: #5A4A48;      // ダックスの線の色
+// ===== 色（レトロRPG） =====
+// さくらさん指定の5色：#1B1B3A #4EF3C9 #FF2E88 #FFD166 #F7F7FF
+$color-bg: #12122A;        // ページの背景（夜空）
+$color-window: #1B1B3A;    // ウィンドウ
+$color-text: #F7F7FF;      // 文字・ウィンドウのフチ
+$color-text-sub: #A9A9D6;  // 補足の文字
+$color-border: #3D3D7A;    // 線・内側の枠
+$color-gold: #FFD166;      // 見出し・強調
+$color-green: #4EF3C9;     // 上昇・OK・メインボタン
+$color-pink: #FF2E88;      // 下落・注意
+$color-purple: #B8A9FF;    // 情報のチップ
+$color-gray: #8E8EB8;      // 様子見
+
+// ===== 役割ごとの色（前のデザインからの名前をそのまま使う） =====
+$color-card: $color-window;
+$color-sub-bg: #232352;    // ウィンドウの中の少し明るい背景
+$color-main: $color-gold;
+$color-main-dark: $color-gold;
+$color-on-color: #12122A;  // 明るい色の上に乗せる文字（紺）
+$color-up: $color-green;
+$color-up-bg: rgba(78, 243, 201, 0.12);
+$color-down: $color-pink;
+$color-down-bg: rgba(255, 46, 136, 0.14);
+$color-neutral: $color-text-sub;
+$color-neutral-bg: #26264D;
+$color-line: $color-text;
 
 // ===== フォント =====
 $font-main: "DotGothic16", sans-serif;
 
 // ===== ブレイクポイント =====
 $bp-md: 768px;
+
+// ===== 下のコマンド（部屋の切り替え）の高さ =====
+$nav-height: 76px;

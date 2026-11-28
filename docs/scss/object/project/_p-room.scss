@@ -1,0 +1,74 @@
+@use "../../foundation/variables" as *;
+@use "../../foundation/mixin" as *;
+
+// 部屋（じょうほう／もちもの／つよさ）
+.p-room {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  &__title {
+    font-size: 15px;
+    color: $color-gold;
+
+    &::before {
+      content: "▶ ";
+    }
+  }
+
+  // PCでは2つを横に並べる
+  &__row {
+    display: grid;
+    gap: 16px;
+    align-items: start;
+
+    @include mq {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: stretch;
+    }
+  }
+}
+
+// 画面の下に固定するコマンド（部屋の切り替え）
+.p-room-nav {
+  position: fixed;
+  left: 50%;
+  bottom: 8px;
+  z-index: 10;
+  transform: translateX(-50%);
+  width: calc(100% - 16px);
+  max-width: 560px;
+  height: $nav-height;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: $color-window;
+  border: 3px solid $color-text;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px $color-bg, 0 0 0 4px $color-bg;
+
+  &__btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border: 0;
+    background: none;
+    color: $color-text;
+    font-size: 15px;
+
+    // 選んでいる部屋には「▶」をつけて金色に
+    &[aria-current="page"] {
+      color: $color-gold;
+
+      .p-room-nav__name::before {
+        content: "▶";
+      }
+    }
+  }
+
+  &__sub {
+    font-size: 10px;
+    color: $color-text-sub;
+  }
+}

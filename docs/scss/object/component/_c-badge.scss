@@ -1,29 +1,33 @@
 @use "../../foundation/variables" as *;
 
+// 小さなラベル（チップ）
 .c-badge {
   display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
+  padding: 1px 8px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
   font-size: 12px;
   white-space: nowrap;
 
   &--up {
-    background: $color-up-bg;
     color: $color-up;
   }
 
   &--down {
-    background: $color-down-bg;
     color: $color-down;
   }
 
   &--neutral {
-    background: $color-neutral-bg;
     color: $color-neutral;
   }
 
+  &--info {
+    color: $color-purple;
+  }
+
   &--held {
-    background: $color-main;
-    color: #FFFFFF;
+    border-color: $color-gold;
+    background: $color-gold;
+    color: $color-on-color;
   }
 }

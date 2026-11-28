@@ -1,8 +1,8 @@
 // ===== 天気ごとの設定 =====
 const WEATHER = {
-    "晴れ": { mood: "にっこり", word: "攻めやすい空気", color: "up" },
-    "くもり": { mood: "ふつう", word: "守り寄り", color: "up" },
-    "雨": { mood: "しんぱい", word: "守り優先", color: "down" },
+    "晴れ": { mood: "にっこり", word: "攻めやすい空気", color: "up", icon: "sun" },
+    "くもり": { mood: "ふつう", word: "守り寄り", color: "up", icon: "cloud" },
+    "雨": { mood: "しんぱい", word: "守り優先", color: "down", icon: "rain" },
 };
 
 // ===== 用語ミニ辞典のデータ =====
@@ -118,6 +118,9 @@ const state = {
     filter: "all",                      // 絞り込みタブ
     holdings: migrate(load("holdings", [])), // 保有：{ code, stop, take, lots: [{ shares, cost, date }] }
 };
+
+// ===== 役割ごとのラベルの色 =====
+const ROLE_TYPE = { "長期候補": "info", "短期候補": "up", "監視": "neutral" };
 
 // ===== 小さな便利関数 =====
 const fmt = (n, digits = 0) =>
@@ -269,78 +272,34 @@ function groupBySector(stocks) {
     return sectors;
 }
 
-// ===== カフェの絵（SVG）を作る =====
-function sceneSVG(weather, sectors) {
-    // 窓の外の天気
-    const sky = {
-        "晴れ": `<rect x="36" y="28" width="180" height="120" fill="#CFE3EC"/>
-             <circle cx="90" cy="70" r="22" fill="#F2C14E"/>`,
-        "くもり": `<rect x="36" y="28" width="180" height="120" fill="#C7D0D5"/>
-             <ellipse cx="90" cy="62" rx="30" ry="14" fill="#F2F2F0"/><ellipse cx="112" cy="56" rx="22" ry="14" fill="#F2F2F0"/>
-             <ellipse cx="170" cy="112" rx="28" ry="12" fill="#E6E6E4"/>`,
-        "雨": `<rect x="36" y="28" width="180" height="120" fill="#A9B4BA"/>
-             <ellipse cx="90" cy="58" rx="32" ry="15" fill="#8E989E"/><ellipse cx="116" cy="52" rx="24" ry="15" fill="#8E989E"/>
-             <path d="M70 90 l-6 14 M100 92 l-6 14 M130 90 l-6 14 M160 96 l-6 14 M85 120 l-6 14 M145 122 l-6 14" stroke="#E3EBEF" stroke-width="3" stroke-linecap="round"/>`,
-    };
+// ===== せかいのてんき：指数ごとの表示 =====
+// [data.json の名前, 画面に出す名前]
+const MARKET_ROWS = [
+    ["日経平均", "日経平均"],
+    ["S&P500", "S&P500"],
+    ["ナスダック", "ナスダック"],
+    ["SOX（半導体）", "SOX（半導体）"],
+    ["VIX（恐怖指数）", "VIX（恐怖指数）"],
+    ["ドル円", "ドル円"],
+    ["米10年金利", "米10年金利"],
+];
 
-    // 黒板：分野ごとの上昇・下落
-    const board = sectors.slice(0, 3).map((sec, i) => {
-        const up = sec.ups.filter(Boolean).length * 2 > sec.ups.length;
-        return `<text x="408" y="${80 + i * 22}" font-size="13" fill="${up ? "#B9D3E0" : "#F2B98F"}">${sec.name} ${up ? "↑" : "↓"}</text>`;
-    }).join("");
-
-    // テーブル（分野ごとに1つ）
-    const space = 540 / sectors.length;
-    const scale = Math.min(1, space / 160);
-    const tables = sectors.map((sec, i) => {
-        const cx = 15 + space * (i + 0.5);
-        const shown = sec.ups.slice(0, 4);
-        const rest = sec.ups.length - shown.length;
-        const mugs = shown.map((up, j) => {
-            const x = Math.round((j - (shown.length - 1) / 2) * 32 - 12);
-            const c = up ? "#3E5A6B" : "#9A4E26";
-            const steam = up
-                ? `<path d="M${x + 6} -21 Q${x + 2} -26 ${x + 7} -31 M${x + 14} -21 Q${x + 10} -26 ${x + 15} -31" stroke="#A39486" stroke-width="2.5" fill="none" stroke-linecap="round"/>`
-                : "";
-            return `<rect x="${x}" y="-18" width="20" height="18" rx="3" fill="${c}"/>
-              <path d="M${x + 20} -14 Q${x + 27} -9 ${x + 20} -4" stroke="${c}" stroke-width="3" fill="none"/>${steam}`;
-        }).join("");
-        const more = rest > 0 ? `<text x="62" y="-4" font-size="12" fill="#3B2A20">+${rest}</text>` : "";
-        const upCount = sec.ups.filter(Boolean).length;
-        const labelColor = upCount * 2 > sec.ups.length ? "#B9D3E0" : "#F2B98F";
-        return `
-      <g transform="translate(${cx} 252) scale(${scale})">
-        <ellipse cx="0" cy="64" rx="52" ry="6" fill="#B89C80"/>
-        <rect x="-4" y="26" width="8" height="38" fill="#6B4226"/>
-        <ellipse cx="0" cy="62" rx="18" ry="5" fill="#6B4226"/>
-        <ellipse cx="0" cy="0" rx="72" ry="12" fill="#8B5E3C"/>
-        <ellipse cx="0" cy="-2" rx="64" ry="8" fill="#A57650"/>
-        ${mugs}${more}
-        <rect x="-56" y="8" width="112" height="22" rx="5" fill="#6B4226"/>
-        <text x="0" y="24" text-anchor="middle" font-size="13" fill="${labelColor}">${sec.name}（${sec.ups.length}）</text>
-      </g>`;
-    }).join("");
-
-    return `
-    <svg class="p-scene__svg" viewBox="0 0 760 340" role="img" aria-label="カフェの店内。窓の外は${weather}。分野ごとのテーブルに銘柄のマグカップ">
-      <rect width="760" height="340" fill="#EADFD3"/>
-      <rect x="0" y="230" width="760" height="110" fill="#D8C0A5"/>
-      <path d="M0 260 H760 M0 295 H760" stroke="#C9AE8F" stroke-width="2"/>
-      ${sky[weather] || sky["くもり"]}
-      <rect x="36" y="28" width="180" height="120" rx="10" fill="none" stroke="#8B5E3C" stroke-width="6"/>
-      <path d="M126 28 V148 M36 88 H216" stroke="#8B5E3C" stroke-width="4"/>
-      <text x="126" y="176" text-anchor="middle" font-size="14" fill="#6B4226">市場の天気：${weather}</text>
-      <circle cx="300" cy="64" r="26" fill="#FFFDF9" stroke="#8B5E3C" stroke-width="4"/>
-      <path d="M300 64 V48 M300 64 L312 70" stroke="#3B2A20" stroke-width="3" stroke-linecap="round"/>
-      <rect x="390" y="26" width="160" height="104" rx="8" fill="#3B2A20" stroke="#8B5E3C" stroke-width="5"/>
-      <text x="470" y="52" text-anchor="middle" font-size="13" fill="#F5EFE8">今週のボード</text>
-      ${board}
-      <rect x="560" y="176" width="190" height="62" rx="6" fill="#8B5E3C"/>
-      <rect x="560" y="170" width="190" height="10" rx="4" fill="#6B4226"/>
-      <rect x="575" y="140" width="34" height="32" rx="4" fill="#5C4A3D"/>
-      <circle cx="592" cy="156" r="6" fill="#C9A27E"/>
-      ${tables}
-    </svg>`;
+// 指数ごとの「今どうなっているか」を返す → { value: 数字, text: 説明, type: 色 }
+function marketState(name, x) {
+    if (name === "VIX（恐怖指数）") {
+        const v = x["Close"];
+        const state = v >= 30 ? ["こわがり", "down"] : v >= 20 ? ["不安強め", "warn"] : ["落ち着き", "up"];
+        return { value: fmt(v, 1), text: state[0], type: state[1] };
+    }
+    if (name === "ドル円") {
+        return { value: `${fmt(x["Close"], 1)}円`, text: x["Close"] > x["MA26"] ? "円安方向" : "円高方向", type: "neutral" };
+    }
+    if (name === "米10年金利") {
+        const up = (x["前週比%"] ?? 0) > 0;
+        return { value: `${fmt(x["Close"], 2)}%`, text: up ? "↑ 先週より上" : "↓ 先週より下", type: up ? "warn" : "neutral" };
+    }
+    const above = x["Close"] >= x["MA13"];
+    return { value: fmt(x["Close"]), text: above ? "↑ 13週線の上" : "↓ 13週線の下", type: above ? "up" : "down" };
 }
 
 // ===== 今週のひとこと =====
@@ -475,12 +434,31 @@ fetch("data.json")
         CTX.weather = weather;
 
         // ----- 毎回変わらない部分 -----
-        document.getElementById("headerDachs").innerHTML = dachsSVG("にっこり");
+        document.getElementById("headerDachs").innerHTML = dachsSVG("にっこり", true);
         document.getElementById("updated").textContent = data.updated;
         document.getElementById("week").textContent = `WEEK ${weekNumber(data.updated)}`;
-        document.getElementById("sceneSvg").innerHTML = sceneSVG(weather, sectors);
-        document.getElementById("barista").innerHTML = dachsSVG(WEATHER[weather].mood);
+        document.getElementById("dialogFace").innerHTML = dachsSVG(WEATHER[weather].mood, true);
+        document.getElementById("powerFace").innerHTML = dachsSVG("ふつう", true);
         document.getElementById("bubble").innerHTML = addGloss(makeBubble(weather, sectors));
+
+        // 見出しの左に、ドット絵アイコンをつける
+        document.querySelectorAll("[data-icon]").forEach((el) => el.insertAdjacentHTML("afterbegin", iconSVG(el.dataset.icon)));
+
+        // ----- せかいのてんき -----
+        document.getElementById("weatherIcon").innerHTML = iconSVG(WEATHER[weather].icon, "p-weather__icon");
+        document.getElementById("weatherWord").textContent = weather;
+        document.getElementById("weatherSub").textContent = WEATHER[weather].word;
+        document.getElementById("marketList").innerHTML = MARKET_ROWS
+            .filter(([name]) => m[name])
+            .map(([name, label]) => {
+                const st = marketState(name, m[name]);
+                return `
+        <li class="p-weather__item">
+          <span>${label}</span>
+          <span class="p-weather__value">${st.value}</span>
+          <span class="p-weather__state p-weather__state--${st.type}">${st.text}</span>
+        </li>`;
+            }).join("");
         document.getElementById("holdingLead").innerHTML = addGloss("損益と、損切りライン・利確ラインまでの距離を計算します。入力した内容は、このブラウザの中だけに保存されます。");
 
         // ----- ステータス -----
@@ -546,7 +524,7 @@ fetch("data.json")
           <article class="c-card p-stocks__card${info ? " is-held" : ""}">
             <div class="p-stocks__top">
               <div>
-                <h3 class="p-stocks__name">${s["銘柄"]}</h3>
+                <h3 class="p-stocks__name">${s["銘柄"]}${s["役割"] ? `<span class="c-badge c-badge--${ROLE_TYPE[s["役割"]] || "neutral"}">${s["役割"]}</span>` : ""}</h3>
                 <p class="p-stocks__meta">${s["分野"]}｜終値 ${money(s, s["Close"])}</p>
               </div>
               <div class="p-stocks__lv">
@@ -559,6 +537,7 @@ fetch("data.json")
               <span class="c-badge c-badge--${trendType}">${trendText}</span>
               <span class="c-badge c-badge--${earnType}">決算 ${s["決算メモ"]}</span>
               <span class="c-badge c-badge--neutral">${target}</span>
+              ${s["出来高比"] != null ? `<span class="c-badge c-badge--neutral">出来高 13週平均の${fmt(s["出来高比"], 1)}倍</span>` : ""}
             </div>
             ${info ? `
             <div class="p-stocks__holding p-stocks__holding--${status.type}">
@@ -739,7 +718,7 @@ fetch("data.json")
         let checked = load(key, []);
         const renderChecks = () => {
             document.getElementById("checkItems").innerHTML = CHECKS.map((c, i) => `
-        <button class="p-scene__check-item" type="button" data-index="${i}" aria-pressed="${checked.includes(i)}">${checked.includes(i) ? "✓ " : ""}${c}</button>`).join("");
+        <button class="p-weather__check-item" type="button" data-index="${i}" aria-pressed="${checked.includes(i)}">${checked.includes(i) ? "✓ " : ""}${c}</button>`).join("");
             document.getElementById("checkCount").textContent = `${checked.length} / ${CHECKS.length}`;
             document.getElementById("checkBar").style.width = `${(checked.length / CHECKS.length) * 100}%`;
         };
@@ -785,6 +764,26 @@ fetch("data.json")
         <dd class="p-glossary__what">${g.what}</dd>
         <dd class="p-glossary__how">見かた：${g.how}</dd>
       </div>`).join("");
+
+        // ----- 部屋の切り替え（下のコマンド） -----
+        // アドレスの最後（#info など）で、どの部屋を出すか決める
+        const ROOMS = ["info", "items", "power"];
+        const showRoom = (room) => {
+            if (!ROOMS.includes(room)) room = "info";
+            ROOMS.forEach((r) => { document.getElementById(`room-${r}`).hidden = r !== room; });
+            document.querySelectorAll(".p-room-nav__btn").forEach((b) => {
+                if (b.dataset.room === room) b.setAttribute("aria-current", "page");
+                else b.removeAttribute("aria-current");
+            });
+        };
+        document.querySelector(".p-room-nav").addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-room]");
+            if (!btn) return;
+            location.hash = btn.dataset.room; // → 下の hashchange が動く
+            window.scrollTo(0, 0);
+        });
+        window.addEventListener("hashchange", () => showRoom(location.hash.slice(1)));
+        showRoom(location.hash.slice(1));
 
         renderAll();
     });

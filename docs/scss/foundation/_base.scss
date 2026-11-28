@@ -35,5 +35,10 @@ button {
 }
 
 a {
-  color: $color-main-dark;
+  color: $color-green;
+}
+
+// 部屋の切り替えで使う（hidden属性がついたものは消す）
+[hidden] {
+  display: none !important;
 }

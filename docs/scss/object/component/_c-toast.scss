@@ -1,15 +1,19 @@
 @use "../../foundation/variables" as *;
 
-// 「コピーしました」のお知らせ
+// 「コピーしました」のお知らせ（下のコマンドの上に出す）
 .c-toast {
   position: fixed;
   left: 50%;
-  bottom: 20px;
+  bottom: calc(#{$nav-height} + 24px);
+  z-index: 20;
   transform: translateX(-50%);
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: $color-text;
-  color: #FFFFFF;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 16px;
+  border: 3px solid $color-text;
+  border-radius: 8px;
+  background: $color-window;
+  color: $color-text;
   font-size: 13px;
   opacity: 0;
   pointer-events: none;

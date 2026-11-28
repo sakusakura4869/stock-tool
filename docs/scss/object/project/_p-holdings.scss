@@ -17,7 +17,7 @@
 
   &__item {
     padding: 12px 14px;
-    border-radius: 14px;
+    border-radius: 6px;
     background: $color-sub-bg;
     border-left: 0;
 
@@ -124,7 +124,7 @@
 
   &__empty {
     padding: 12px 14px;
-    border-radius: 14px;
+    border-radius: 6px;
     background: $color-sub-bg;
     font-size: 13px;
     color: $color-text-sub;
@@ -133,8 +133,8 @@
   // 開け閉めできるパネル
   &__panel {
     margin-top: 12px;
-    border: 1px dashed $color-border;
-    border-radius: 14px;
+    border: 2px dashed $color-border;
+    border-radius: 6px;
   }
 
   &__summary {
@@ -180,9 +180,9 @@
       width: 100%;
       min-height: 44px;
       padding: 8px 10px;
-      border: 1px solid $color-border;
-      border-radius: 10px;
-      background: $color-card;
+      border: 2px solid $color-text;
+      border-radius: 6px;
+      background: $color-bg;
       color: $color-text;
       font-family: inherit;
       font-size: 16px; // 16px未満だと、iPhoneで入力時に画面が拡大されてしまう
