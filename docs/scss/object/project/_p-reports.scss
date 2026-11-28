@@ -1,0 +1,64 @@
+@use "../../foundation/variables" as *;
+@use "../../foundation/mixin" as *;
+
+// ダックスたちの報告
+.p-reports {
+  @include mq {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+
+    // PCでは中でスクロールさせる
+    // height: 0 にすると、報告の量がカードの高さに影響しなくなる
+    // → 高さは左の「カフェのようす」で決まり、残りを flex-grow で埋める
+    @include mq {
+      flex-grow: 1;
+      height: 0;
+      overflow-y: auto;
+      padding-right: 6px;
+      scrollbar-width: thin;
+      scrollbar-color: $color-border transparent;
+    }
+  }
+
+  &__item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    background: $color-sub-bg;
+    border-radius: 14px;
+  }
+
+  &__face {
+    flex: none;
+    width: 44px;
+
+    .c-dachs {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+  }
+
+  &__who {
+    font-size: 12px;
+
+    &--up { color: $color-up; }
+    &--down { color: $color-down; }
+    &--main { color: $color-main; }
+  }
+
+  &__text {
+    font-size: 13px;
+    line-height: 1.55;
+  }
+}

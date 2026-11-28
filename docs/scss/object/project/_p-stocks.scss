@@ -1,0 +1,158 @@
+@use "../../foundation/variables" as *;
+@use "../../foundation/mixin" as *;
+
+// 銘柄ステータス
+.p-stocks {
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  &__title {
+    font-size: 18px;
+  }
+
+  &__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &__tab {
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1px solid $color-border;
+    border-radius: 999px;
+    background: $color-card;
+    color: $color-text;
+    font-size: 13px;
+
+    &[aria-pressed="true"] {
+      background: $color-main;
+      border-color: $color-main;
+      color: #FFFFFF;
+    }
+  }
+
+  &__list {
+    display: grid;
+    gap: 14px;
+
+    @include mq {
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    }
+  }
+
+  &__card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  &__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  &__name {
+    font-size: 16px;
+  }
+
+  &__meta {
+    font-size: 11px;
+    color: $color-text-sub;
+  }
+
+  &__lv {
+    font-size: 22px;
+    line-height: 1.2;
+    color: $color-main-dark;
+    text-align: right;
+  }
+
+  &__lv-mode {
+    display: block;
+    font-size: 11px;
+    color: $color-text-sub;
+  }
+
+  // 保有中のカードは、フチを少し濃く
+  &__card.is-held {
+    border-color: $color-main;
+  }
+
+  // 保有中の損益・損切りライン
+  &__holding {
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.6;
+    background: $color-neutral-bg;
+
+    strong {
+      font-weight: normal;
+      font-size: 15px;
+    }
+
+    &--up { background: $color-up-bg; color: $color-up; }
+    &--down { background: $color-down-bg; color: $color-down; }
+  }
+
+  &__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &__bars {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__note-text {
+    padding: 8px 10px;
+    background: $color-sub-bg;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.55;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  // Lv.の内訳
+  &__checks {
+    font-size: 12px;
+
+    summary {
+      cursor: pointer;
+      color: $color-main-dark;
+    }
+
+    ul {
+      margin: 6px 0 0;
+      padding: 0;
+      list-style: none;
+      color: $color-text-sub;
+    }
+
+    .is-ok {
+      color: $color-text;
+    }
+  }
+
+  &__note,
+  &__empty {
+    margin-top: 10px;
+    font-size: 12px;
+    color: $color-text-sub;
+  }
+}

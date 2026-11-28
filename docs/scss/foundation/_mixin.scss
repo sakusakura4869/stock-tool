@@ -1,0 +1,8 @@
+@use "variables" as *;
+
+// 画面幅が $bp 以上のときだけ効かせる
+@mixin mq($bp: $bp-md) {
+  @media (min-width: $bp) {
+    @content;
+  }
+}

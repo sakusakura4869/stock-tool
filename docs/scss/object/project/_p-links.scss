@@ -1,0 +1,16 @@
+@use "../../foundation/variables" as *;
+
+// 参考リンク・注意書き
+.p-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+
+  &__disclaimer {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: $color-text-sub;
+  }
+}

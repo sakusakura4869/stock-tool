@@ -1,0 +1,7 @@
+@use "../../foundation/variables" as *;
+
+// 株の言葉のうしろに付ける（かんたんな意味）
+.c-gloss {
+  font-size: 0.85em;
+  color: $color-text-sub;
+}

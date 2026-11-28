@@ -1,0 +1,21 @@
+@use "../../foundation/variables" as *;
+
+// 「コピーしました」のお知らせ
+.c-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: $color-text;
+  color: #FFFFFF;
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+
+  &.is-show {
+    opacity: 1;
+  }
+}

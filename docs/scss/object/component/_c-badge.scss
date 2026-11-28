@@ -1,0 +1,29 @@
+@use "../../foundation/variables" as *;
+
+.c-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+
+  &--up {
+    background: $color-up-bg;
+    color: $color-up;
+  }
+
+  &--down {
+    background: $color-down-bg;
+    color: $color-down;
+  }
+
+  &--neutral {
+    background: $color-neutral-bg;
+    color: $color-neutral;
+  }
+
+  &--held {
+    background: $color-main;
+    color: #FFFFFF;
+  }
+}

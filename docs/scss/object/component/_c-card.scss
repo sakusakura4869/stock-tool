@@ -1,0 +1,23 @@
+@use "../../foundation/variables" as *;
+@use "../../foundation/mixin" as *;
+
+.c-card {
+  background: $color-card;
+  border: 1px solid $color-border;
+  border-radius: 20px;
+  padding: 16px;
+
+  @include mq {
+    padding: 18px 20px;
+  }
+
+  &__title {
+    font-size: 17px;
+  }
+
+  &__lead {
+    margin-top: 2px;
+    font-size: 12px;
+    color: $color-text-sub;
+  }
+}

@@ -1,0 +1,218 @@
+@use "../../foundation/variables" as *;
+@use "../../foundation/mixin" as *;
+
+// わたしの保有
+.p-holdings {
+  &__list {
+    display: grid;
+    gap: 10px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+
+    @include mq {
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    }
+  }
+
+  &__item {
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: $color-sub-bg;
+    border-left: 0;
+
+    &--down {
+      background: $color-down-bg;
+    }
+
+    &--up {
+      background: $color-up-bg;
+    }
+  }
+
+  &__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  &__name {
+    font-size: 16px;
+  }
+
+  &__pl {
+    font-size: 20px;
+
+    &--up { color: $color-up; }
+    &--down { color: $color-down; }
+  }
+
+  &__detail {
+    font-size: 12px;
+    line-height: 1.6;
+    color: $color-text-sub;
+  }
+
+  &__status {
+    margin-top: 4px;
+    font-size: 13px;
+  }
+
+  // 購入履歴
+  &__lots {
+    margin-top: 6px;
+    font-size: 12px;
+
+    summary {
+      cursor: pointer;
+      color: $color-main-dark;
+    }
+
+    ul {
+      margin: 4px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+
+  &__lot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    color: $color-text-sub;
+  }
+
+  // 損切り・利確のメモ
+  &__memo {
+    padding: 0 14px 14px;
+    font-size: 13px;
+    line-height: 1.7;
+
+    strong {
+      font-weight: normal;
+      color: $color-main-dark;
+    }
+
+    ul {
+      margin: 4px 0 8px;
+      padding-left: 1.2em;
+    }
+  }
+
+  &__memo-title {
+    margin-top: 8px;
+    color: $color-down;
+  }
+
+  &__actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 6px;
+  }
+
+  &__link {
+    min-height: 32px;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: $color-main-dark;
+    font-size: 13px;
+    text-decoration: underline;
+  }
+
+  &__empty {
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: $color-sub-bg;
+    font-size: 13px;
+    color: $color-text-sub;
+  }
+
+  // 開け閉めできるパネル
+  &__panel {
+    margin-top: 12px;
+    border: 1px dashed $color-border;
+    border-radius: 14px;
+  }
+
+  &__summary {
+    padding: 12px 14px;
+    font-size: 14px;
+    color: $color-main-dark;
+    cursor: pointer;
+  }
+
+  &__form,
+  &__transfer {
+    display: grid;
+    gap: 12px;
+    padding: 0 14px 14px;
+  }
+
+  &__form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    @include mq {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: $color-text-sub;
+
+    &--wide {
+      grid-column: 1 / -1;
+
+      @include mq {
+        grid-column: span 2;
+      }
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 10px;
+      border: 1px solid $color-border;
+      border-radius: 10px;
+      background: $color-card;
+      color: $color-text;
+      font-family: inherit;
+      font-size: 16px; // 16px未満だと、iPhoneで入力時に画面が拡大されてしまう
+    }
+  }
+
+  &__transfer &__field--wide {
+    @include mq {
+      grid-column: 1 / -1;
+    }
+  }
+
+  &__hint {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    color: $color-text-sub;
+  }
+
+  &__submit {
+    grid-column: 1 / -1;
+
+    @include mq {
+      justify-self: start;
+      min-width: 200px;
+    }
+  }
+
+  &__transfer-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}

@@ -1,0 +1,39 @@
+# 毎週、株価データを取り直して docs/data.json を更新する
+name: 週次レポートの更新
+
+on:
+  schedule:
+    # 毎週土曜 9:00（日本時間）＝ 土曜 0:00（世界標準時 UTC）
+    - cron: "0 0 * * 6"
+  # GitHubの画面から手動でも実行できるようにする
+  workflow_dispatch:
+
+# data.json を書き換えてコミットするための許可
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      # ① リポジトリのファイルを取ってくる
+      - uses: actions/checkout@v4
+
+      # ② Python を用意する
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      # ③ ライブラリを入れる
+      - run: pip install -r requirements.txt
+
+      # ④ レポートを作る（docs/data.json ができる）
+      - run: python report.py
+
+      # ⑤ data.json が変わっていたら、コミットして保存する
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add docs/data.json
+          git diff --cached --quiet || git commit -m "週次レポートを更新（$(date +%Y-%m-%d)）"
+          git push

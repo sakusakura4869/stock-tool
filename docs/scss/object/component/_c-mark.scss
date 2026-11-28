@@ -1,0 +1,16 @@
+@use "../../foundation/variables" as *;
+
+// 買い時・売り時に関わる言葉のマーカー（蛍光ペン風）
+.c-mark {
+  padding: 0 2px;
+  color: inherit;
+  background: linear-gradient(transparent 55%, var(--mark-color) 55%);
+
+  &--buy {
+    --mark-color: #CFE0EA;
+  }
+
+  &--sell {
+    --mark-color: #F6D3B8;
+  }
+}

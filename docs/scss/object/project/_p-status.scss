@@ -1,0 +1,43 @@
+@use "../../foundation/variables" as *;
+@use "../../foundation/mixin" as *;
+
+// 上のステータス4つ
+.p-status {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+
+  @include mq {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  &__item {
+    background: $color-card;
+    border: 1px solid $color-border;
+    border-radius: 18px;
+    padding: 12px 16px;
+  }
+
+  &__label,
+  &__sub {
+    font-size: 12px;
+    color: $color-text-sub;
+  }
+
+  &__sub {
+    font-size: 11px;
+  }
+
+  &__value {
+    font-size: 26px;
+
+    @include mq {
+      font-size: 30px;
+    }
+
+    &--up { color: $color-up; }
+    &--down { color: $color-down; }
+    &--main { color: $color-main; }
+  }
+}

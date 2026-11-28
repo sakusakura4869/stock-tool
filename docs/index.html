@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ダックス投資カフェ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <!-- ===== ヘッダー ===== -->
+    <header class="l-header">
+        <div class="l-container l-header__inner">
+            <div class="l-header__brand">
+                <div class="l-header__icon" id="headerDachs"></div>
+                <div>
+                    <h1 class="l-header__title">ダックス投資カフェ</h1>
+                    <p class="l-header__sub">投資判断補助ツール｜<span id="updated"></span> 週次レポート</p>
+                </div>
+            </div>
+            <div class="l-header__actions">
+                <div class="c-switch" role="group" aria-label="判定モード">
+                    <button class="c-switch__btn" type="button" data-mode="順張り" aria-pressed="true">順張り</button>
+                    <button class="c-switch__btn" type="button" data-mode="逆張り" aria-pressed="false">逆張り</button>
+                </div>
+                <button class="c-button c-button--primary js-ai-all" type="button">全体をAIに相談</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="l-container l-main">
+        <!-- ===== ステータス ===== -->
+        <section class="p-status" id="status" aria-label="今週のステータス"></section>
+
+        <div class="l-main__row">
+            <!-- ===== 今週のカフェのようす ===== -->
+            <section class="c-card p-scene">
+                <div class="p-scene__head">
+                    <div>
+                        <h2 class="c-card__title">今週のカフェのようす</h2>
+                        <p class="c-card__lead">窓の天気＝市場の空気、テーブル＝分野、マグ＝銘柄。湯気が出ていたら上昇中</p>
+                    </div>
+                    <span class="c-badge c-badge--up" id="week"></span>
+                </div>
+                <div class="p-scene__visual">
+                    <div class="p-scene__stage">
+                        <div id="sceneSvg"></div>
+                        <div class="p-scene__barista" id="barista"></div>
+                    </div>
+                    <p class="c-bubble p-scene__bubble" id="bubble"></p>
+                </div>
+                <div class="p-scene__check">
+                    <div class="p-scene__check-head">
+                        <span>今週のチェックリスト</span>
+                        <span id="checkCount"></span>
+                    </div>
+                    <div class="p-scene__progress"><div class="p-scene__progress-fill" id="checkBar"></div></div>
+                    <div class="p-scene__check-items" id="checkItems"></div>
+                </div>
+            </section>
+
+            <!-- ===== ダックスたちの報告 ===== -->
+            <section class="c-card p-reports">
+                <h2 class="c-card__title">ダックスたちの報告</h2>
+                <p class="c-card__lead">係ごとに今週の結果を教えてくれます</p>
+                <ul class="p-reports__list" id="reports"></ul>
+            </section>
+        </div>
+
+        <!-- ===== わたしの保有 ===== -->
+        <section class="c-card p-holdings">
+            <h2 class="c-card__title">わたしの保有</h2>
+            <p class="c-card__lead" id="holdingLead"></p>
+            <ul class="p-holdings__list" id="holdingList"></ul>
+
+            <details class="p-holdings__panel" id="holdingFormWrap">
+                <summary class="p-holdings__summary">＋ 保有を追加・変更する</summary>
+                <form class="p-holdings__form" id="holdingForm">
+                    <label class="p-holdings__field p-holdings__field--wide">
+                        <span>銘柄</span>
+                        <select name="code"></select>
+                    </label>
+                    <label class="p-holdings__field">
+                        <span>株数</span>
+                        <input type="number" name="shares" min="0" step="any" inputmode="decimal">
+                    </label>
+                    <label class="p-holdings__field">
+                        <span>取得単価（<span id="costUnit"></span>）</span>
+                        <input type="number" name="cost" min="0" step="any" inputmode="decimal">
+                    </label>
+                    <label class="p-holdings__field">
+                        <span>損切り（-%）</span>
+                        <input type="number" name="stop" min="0" step="any" inputmode="decimal" value="8" required>
+                    </label>
+                    <label class="p-holdings__field">
+                        <span>利確（+%）</span>
+                        <input type="number" name="take" min="0" step="any" inputmode="decimal" value="20" required>
+                    </label>
+                    <label class="p-holdings__field p-holdings__field--wide">
+                        <span>買った日（なくてもOK）</span>
+                        <input type="date" name="date">
+                    </label>
+                    <p class="p-holdings__hint">同じ銘柄をもう一度保存すると「買い増し」として追加され、平均取得単価で計算します。証券会社のアプリの「平均取得単価」と合計株数を、1回でそのまま入れてもOK。<br>株数と取得単価を空のまま保存すると、損切り・利確の％だけ変更できます。</p>
+                    <button class="c-button c-button--primary p-holdings__submit" type="submit">保存する</button>
+                </form>
+            </details>
+
+            <details class="p-holdings__panel">
+                <summary class="p-holdings__summary">損切り・利確の数字について</summary>
+                <div class="p-holdings__memo">
+                    <p>初期値の<strong>損切り-8%・利確+20%</strong>は、投資家<strong>ウィリアム・オニール</strong>の考え方を参考にしています。</p>
+                    <ul>
+                        <li><strong>損切り-8%</strong>：「買値から7〜8%下がったら、理由を考えずに売る」。損を小さいうちに止めれば、次のチャンスに使えるお金が残る、という考え方。</li>
+                        <li><strong>利確+20%</strong>：「20〜25%上がったら、利益の多くを確定する」。</li>
+                    </ul>
+                    <p class="p-holdings__memo-title">注意点</p>
+                    <ul>
+                        <li>これは「成長株を、上がり始めに買う（順張り）」やり方に合わせた数字。逆張りで買った株や、長く持つつもりの株には合わないこともある。</li>
+                        <li>値動きの大きさは銘柄によって違う。1週間で10%以上動くような株だと、-8%にすぐ届いてしまうこともある。</li>
+                        <li>大事なのは数字そのものより、<strong>買う前に自分で決めて、守ること</strong>。</li>
+                        <li>このツールは投資の専門家の助言ではありません。本やほかの情報も見ながら、自分が納得できる数字にしてね。</li>
+                    </ul>
+                </div>
+            </details>
+
+            <details class="p-holdings__panel">
+                <summary class="p-holdings__summary">PC⇔スマホでデータを移す</summary>
+                <div class="p-holdings__transfer">
+                    <p class="p-holdings__hint">①移す元で「書き出し」→ コピーされた文字を、②移す先の下の欄に貼り付けて「読み込み」。</p>
+                    <label class="p-holdings__field p-holdings__field--wide">
+                        <span>保有データ</span>
+                        <textarea id="transferText" rows="3"></textarea>
+                    </label>
+                    <div class="p-holdings__transfer-btns">
+                        <button class="c-button" type="button" id="exportBtn">書き出し（コピー）</button>
+                        <button class="c-button" type="button" id="importBtn">読み込み</button>
+                    </div>
+                </div>
+            </details>
+        </section>
+
+        <!-- ===== 銘柄ステータス ===== -->
+        <section class="p-stocks">
+            <div class="p-stocks__head">
+                <h2 class="p-stocks__title">銘柄ステータス</h2>
+                <div class="p-stocks__tabs" role="group" aria-label="絞り込み">
+                    <button class="p-stocks__tab" type="button" data-filter="all" aria-pressed="true">全部</button>
+                    <button class="p-stocks__tab" type="button" data-filter="up" aria-pressed="false">上昇中</button>
+                    <button class="p-stocks__tab" type="button" data-filter="down" aria-pressed="false">下落中</button>
+                    <button class="p-stocks__tab" type="button" data-filter="held" aria-pressed="false">保有中</button>
+                    <button class="p-stocks__tab" type="button" data-filter="caution" aria-pressed="false">注意</button>
+                </div>
+            </div>
+            <div class="p-stocks__list" id="stocks"></div>
+            <p class="p-stocks__note" id="stocksNote"></p>
+        </section>
+
+        <!-- ===== 用語ミニ辞典 ===== -->
+        <section class="c-card p-glossary">
+            <h2 class="c-card__title">用語ミニ辞典</h2>
+            <dl class="p-glossary__list" id="glossary"></dl>
+        </section>
+
+        <!-- ===== 参考リンク・注意 ===== -->
+        <section class="c-card p-links">
+            <h2 class="c-card__title">目で見る参考</h2>
+            <a href="https://finviz.com/map.ashx" target="_blank" rel="noopener">finviz（S&amp;P500マップ）：業種ごとの強い・弱いが色で分かる</a>
+            <a href="https://edition.cnn.com/markets/fear-and-greed" target="_blank" rel="noopener">CNN Fear &amp; Greed Index：市場の「怖い・強気」の温度計</a>
+            <p class="p-links__disclaimer">このツールは過去の値動きから判断材料を整理するものです。将来の値動きを保証するものではありません。最終判断はご自身で行ってください。</p>
+        </section>
+    </main>
+
+    <div class="c-toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="js/dachs.js"></script>
+    <script src="js/main.js"></script>
+</body>
+
+</html>

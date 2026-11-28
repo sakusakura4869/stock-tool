@@ -1,0 +1,38 @@
+@use "../../foundation/variables" as *;
+@use "../../foundation/mixin" as *;
+
+// 用語ミニ辞典
+.p-glossary {
+  &__list {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+
+    @include mq {
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 10px 16px;
+    }
+  }
+
+  &__item {
+    padding: 10px 12px;
+    background: $color-sub-bg;
+    border-radius: 14px;
+  }
+
+  &__term {
+    font-size: 14px;
+    color: $color-main-dark;
+  }
+
+  &__what {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  &__how {
+    font-size: 12px;
+    line-height: 1.6;
+    color: $color-text-sub;
+  }
+}
