@@ -47,6 +47,9 @@ def analyze(code):
     # 出来高の13週平均（Lv.10用）
     df["VolAvg13"] = df["Volume"].rolling(13).mean()
 
+    # 直近8週の安値（損切りの候補「8週安値の少し下」に使う）
+    df["Low8"] = df["Low"].rolling(8).min()
+
     # いちばん新しい週の結果だけを返す
     latest = df.iloc[-1]
     prev = df.iloc[-2]          # 1週前
@@ -59,6 +62,7 @@ def analyze(code):
         "RSI": latest["RSI"],
         "High52": latest["High52"],
         "Low52": latest["Low52"],
+        "Low8": latest["Low8"],
         # 出来高が13週平均の何倍か（1.2なら2割多い）
         "出来高比": latest["Volume"] / latest["VolAvg13"] if latest["VolAvg13"] else None,
         # 13週線が4週間で何%上がった（下がった）か

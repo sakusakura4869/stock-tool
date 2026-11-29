@@ -361,6 +361,52 @@ function moneyInfo(stocks) {
     };
 }
 
+// ===== かう前にしらべる：損切りの3つの候補 =====
+// 「少し下」＝その線や安値の1%下（ちょうどの値段だと、ふつうの値動きで引っかかりやすいため）
+const STOP_NEAR = 3;   // 幅がこれより小さいと「近すぎ」
+const STOP_FAR = 15;   // 幅がこれより大きいと「広すぎ」
+
+function stopCandidates(s, price) {
+    const m = state.money;
+    const list = [
+        { key: "base", label: `基本（-${m.stop}%）`, stop: price * (1 - m.stop / 100), tech: false },
+        { key: "ma13", label: "13週線の少し下", stop: has(s["MA13"]) ? s["MA13"] * 0.99 : null, tech: true },
+        { key: "low8", label: "直近8週の安値の少し下", stop: has(s["Low8"]) ? s["Low8"] * 0.99 : null, tech: true },
+    ];
+    return list.map((c) => {
+        if (!has(c.stop)) return { ...c, ok: false, note: "データがまだありません（次の土曜の更新で出ます）" };
+        if (c.stop >= price) return { ...c, ok: false, note: "買う値段より上にあるので使えません" };
+        const width = ((price - c.stop) / price) * 100;
+        // 1株あたりの損（買う・売るのコスト込み、円）
+        const perShare = toYen(s, price - c.stop + (price + c.stop) * (m.cost / 100));
+        const warn = width < STOP_NEAR ? "near" : width > STOP_FAR ? "far" : "";
+        return { ...c, ok: true, width, perShare, warn };
+    });
+}
+
+// おすすめをえらぶ
+// ・幅が3%〜15%のものだけ
+// ・「13週線」「8週安値」は、割れたら流れがくずれた合図になるので、こちらを先に考える
+//   （2つとも使えるなら、幅が小さいほう＝たくさん買えるほう）
+// ・どちらも使えなければ、基本の-8%
+function pickStop(cands) {
+    const good = cands.filter((c) => c.ok && !c.warn);
+    const tech = good.filter((c) => c.tech).sort((a, b) => a.width - b.width);
+    return tech[0] || good.find((c) => !c.tech) || null;
+}
+
+function stopReason(cands, pick) {
+    if (!pick) return "どの候補も、近すぎるか広すぎるか、使えません。今回は買うのを見送るのがよさそう。";
+    const parts = [`おすすめは「${pick.label}」だよ。`];
+    if (pick.tech) parts.push("ここを割ったら上昇の流れがくずれた合図になるから、損切りの理由がはっきりするよ。");
+    cands.filter((c) => c !== pick).forEach((c) => {
+        if (!c.ok) return;
+        if (c.warn === "near") parts.push(`${c.label}は幅${fmt(c.width, 1)}%で近すぎて、ふつうの値動きで売られやすいよ。`);
+        if (c.warn === "far") parts.push(`${c.label}は幅${fmt(c.width, 1)}%で広すぎて、1回の損が大きくなるよ。`);
+    });
+    return parts.join("");
+}
+
 // ===== 銘柄を分野ごとにまとめる =====
 function groupBySector(stocks) {
     const sectors = [];
@@ -798,6 +844,185 @@ fetch("data.json")
           ${mi.topSector && mi.topSector.pct >= 60 ? `<p class="p-money__warn">注意：短期の保有が「${mi.topSector.name}」に集中しています（${fmt(mi.topSector.pct)}%）</p>` : ""}`;
         };
 
+        // ----- かう前にしらべる -----
+        const checkForm = document.getElementById("checkForm");
+        let stopPick = null; // 選んだ損切りの候補（key）。null ならおすすめ
+        let lastCheck = null; // AIに相談するときに使う
+
+        const renderCheck = () => {
+            const area = document.getElementById("checkResult");
+            const s = data.stocks.find((x) => x["コード"] === checkForm.elements.code.value);
+            const isLong = checkForm.elements.term.value === "長期";
+            checkForm.querySelectorAll(".js-long").forEach((el) => { el.hidden = !isLong; });
+            checkForm.querySelectorAll(".js-short").forEach((el) => { el.hidden = isLong; });
+            document.getElementById("checkUnit").textContent = s ? unit(s) : "";
+            const price = Number(checkForm.elements.price.value);
+            if (!s || !(price > 0)) {
+                area.innerHTML = `<p class="p-money__note">銘柄と、買う予定の値段を入れてね</p>`;
+                lastCheck = null;
+                return;
+            }
+            const m = state.money;
+            const mi = moneyInfo(data.stocks);
+            const buyYen = toYen(s, price * (1 + m.cost / 100)); // 1株買うのにかかるお金（コスト込み）
+            const sharesInput = Number(checkForm.elements.shares.value);
+            const earn = s["決算メモ"] || "";
+            const earnSoon = earn.includes("来週");
+            const lv = score(s);
+
+            // 長期（保有）：損切りは使わず、お金の枠だけ確認
+            if (isLong) {
+                const shares = sharesInput > 0 ? sharesInput : 1;
+                const cost = buyYen * shares;
+                const after = mi.longFrame + cost;
+                area.innerHTML = `
+          <div class="p-money__frame">
+            <div class="p-money__row"><span>株数</span><span>${fmtShares(shares)}株</span></div>
+            <div class="p-money__row"><span>購入金額（コスト込み）</span><span>${yen(cost)}</span></div>
+            <div class="p-money__row"><span>買ったあとの長期枠</span><span class="p-money__long">${yen(after)}</span></div>
+            <div class="p-money__row"><span>買ったあとの短期枠</span><span class="p-money__short">${yen(Math.max(m.budget - after, 0))}</span></div>
+            <p class="p-money__note">短期枠が減ると、1回の許容損失は ${yen(Math.max(m.budget - after, 0) * m.risk / 100)} になります</p>
+            ${after > m.budget ? `<p class="p-money__warn p-money__warn--down">予算をこえてしまいます</p>` : `<p class="p-check__ok">✓ 予算の中に収まります</p>`}
+            ${earnSoon ? `<p class="p-money__warn">⚠ 来週決算です。決算を見てからでもおそくないよ</p>` : ""}
+          </div>
+          <p class="p-money__note">長期の株は、損切りのかわりに「持つ理由」と「見直し日」で管理します。</p>`;
+                lastCheck = { s, price, isLong, shares, cost };
+                return;
+            }
+
+            // 短期（売買）：損切りの3つの候補をくらべる
+            const cands = stopCandidates(s, price);
+            const rec = pickStop(cands);
+            const chosen = cands.find((c) => c.key === stopPick && c.ok) || rec || cands.find((c) => c.ok);
+            const cashShares = Math.floor(mi.cash / buyYen);
+            const maxOf = (c) => Math.max(Math.min(Math.floor(mi.riskOne / c.perShare), cashShares), 0);
+
+            const candHtml = cands.map((c) => `
+          <label class="p-check__cand${c === chosen ? " is-chosen" : ""}${c.ok ? "" : " is-disabled"}">
+            <input type="radio" name="stopPick" value="${c.key}" ${c === chosen ? "checked" : ""} ${c.ok ? "" : "disabled"}>
+            <span>
+              <span class="p-check__cand-name">${c.label}${c.ok ? `：${money(s, c.stop)}` : ""} ${c === rec ? `<span class="c-badge c-badge--up">おすすめ</span>` : ""}</span>
+              ${c.ok
+                ? `<span class="p-check__cand-sub">幅 ${fmt(c.width, 1)}%｜1株 -${yen(c.perShare)}（コスト込み）｜最大${maxOf(c)}株</span>
+                   ${c.warn === "near" ? `<span class="p-check__cand-warn">⚠ 近すぎ（${STOP_NEAR}%未満）：ふつうの値動きで売られやすい</span>` : ""}
+                   ${c.warn === "far" ? `<span class="p-check__cand-warn">⚠ 広すぎ（${STOP_FAR}%超え）：1回の損が大きくなる</span>` : ""}`
+                : `<span class="p-check__cand-sub">${c.note}</span>`}
+            </span>
+          </label>`).join("");
+
+            let summary = "";
+            if (chosen) {
+                const max = maxOf(chosen);
+                const shares = sharesInput > 0 ? sharesInput : max;
+                const take = Number(checkForm.elements.take.value) || 20;
+                const takePrice = price * (1 + take / 100);
+                const cost = buyYen * shares;
+                const loss = chosen.perShare * shares;
+                const profit = toYen(s, (takePrice - price - (price + takePrice) * (m.cost / 100)) * shares);
+                const riskAfter = mi.riskNow + loss;
+                // 買ったあとの分野のかたより
+                const sameSector = mi.risks.filter((r) => r.sector === s["分野"]).reduce((sum, r) => sum + r.amount, 0) + cost;
+                const sectorPct = ((sameSector) / (mi.shortUsed + cost)) * 100;
+                const ok = (cond, good, bad, warn = false) => `<p class="${cond ? "p-check__ok" : warn ? "p-money__warn" : "p-money__warn p-money__warn--down"}">${cond ? "✓ " + good : "⚠ " + bad}</p>`;
+                summary = `
+          <div class="p-money__frame">
+            <div class="p-money__row"><span>株数</span><span>${fmtShares(shares)}株${sharesInput > 0 ? "" : `（${m.risk}%ルールの最大）`}</span></div>
+            <div class="p-money__row"><span>購入金額（コスト込み）</span><span>${yen(cost)}（短期枠の${fmt(mi.shortFrame ? (cost / mi.shortFrame) * 100 : 0)}%）</span></div>
+            <div class="p-money__row p-money__up"><span>利確 ${money(s, takePrice)}で売れたら</span><span>+${yen(profit)}</span></div>
+            <div class="p-money__row p-money__down"><span>損切り ${money(s, chosen.stop)}で売ったら</span><span>-${yen(loss)}</span></div>
+            <p class="p-money__note">（どちらもコスト込み）</p>
+            <div class="p-check__checks">
+              ${shares < 1 ? `<p class="p-money__warn p-money__warn--down">⚠ 許容損失（${yen(mi.riskOne)}）の中では、1株も買えません</p>` : ok(loss <= mi.riskOne, `許容損失（${yen(mi.riskOne)}）以内です`, `許容損失（${yen(mi.riskOne)}）をこえています`)}
+              ${ok(riskAfter <= mi.riskLimit, `合計リスク ${yen(riskAfter)} / ${yen(mi.riskLimit)}（上限以内）`, `合計リスク ${yen(riskAfter)} が上限 ${yen(mi.riskLimit)} をこえます`)}
+              ${ok(cost <= mi.cash, `短期枠の残り（${yen(mi.cash)}）で買えます`, `短期枠の残り（${yen(mi.cash)}）が足りません`)}
+              ${ok(!earnSoon, `決算は来週ではありません（${earn}）`, "来週決算です。新しく買うのは見送り（決算をまたぐと、損切りの値段を飛び越えて下がることがある）")}
+              ${sectorPct >= 60 && mi.shortUsed > 0 ? `<p class="p-money__warn">注意：短期の保有が「${s["分野"]}」に集中します（${fmt(sectorPct)}%）</p>` : ""}
+              <p class="p-money__note">今の判定：${state.mode} Lv.${lv}</p>
+            </div>
+          </div>`;
+                lastCheck = { s, price, isLong, cands, rec, chosen, shares, take, takePrice, cost, loss, profit, riskAfter, mi, earn, lv };
+            } else {
+                lastCheck = { s, price, isLong, cands, rec, chosen: null };
+            }
+
+            area.innerHTML = `
+          <p class="p-money__label">損切りの値段をえらぶ（3つの候補をくらべる）</p>
+          <div class="p-check__cands">${candHtml}</div>
+          <div class="c-dialog p-check__dialog">
+            <div class="c-dialog__who">${dachsSVG(rec ? "ふつう" : "しんぱい", true)}ダックス</div>
+            <p class="c-dialog__text">${stopReason(cands, rec)}</p>
+          </div>
+          ${summary}
+          <p class="p-check__promise">やくそく：損切りの値段は<strong>買う前に決める</strong>。買ったあとに下げない（上げるのはOK）</p>`;
+        };
+
+        // 銘柄をえらぶ欄をつくる（えらんだら、今の終値を「買う予定の値段」に入れる）
+        checkForm.elements.code.innerHTML = data.stocks.map((s) => `<option value="${s["コード"]}">${s["銘柄"]}（${s["コード"]}）｜${s["役割"] || ""}</option>`).join("");
+        const setPrice = () => {
+            const s = data.stocks.find((x) => x["コード"] === checkForm.elements.code.value);
+            if (s) checkForm.elements.price.value = isYen(s) ? Math.round(s["Close"]) : s["Close"].toFixed(2);
+        };
+        setPrice();
+        checkForm.addEventListener("change", (e) => {
+            if (e.target.name === "code") {
+                setPrice();
+                stopPick = null;
+            }
+            renderCheck();
+        });
+        checkForm.addEventListener("input", (e) => {
+            if (["price", "shares", "take"].includes(e.target.name)) renderCheck();
+        });
+        checkForm.addEventListener("submit", (e) => e.preventDefault());
+        document.getElementById("checkResult").addEventListener("change", (e) => {
+            if (e.target.name === "stopPick") {
+                stopPick = e.target.value;
+                renderCheck();
+            }
+        });
+
+        // この内容で「もっている株」に入れる
+        document.getElementById("checkAdd").addEventListener("click", () => {
+            const c = lastCheck;
+            if (!c) return showToast("銘柄と値段を入れてね");
+            if (state.holdings.find((h) => h.code === c.s["コード"])) {
+                return showToast("この銘柄はもう持っています。買い増しは「もっている株」から入れてね");
+            }
+            const date = new Date().toISOString().slice(0, 10);
+            if (c.isLong) {
+                state.holdings.push({ code: c.s["コード"], term: "長期", stop: state.money.stop, take: 20, reason: checkForm.elements.reason.value.trim(), review: checkForm.elements.review.value, lots: [{ shares: c.shares, cost: c.price, date }] });
+            } else {
+                if (!c.chosen || !(c.shares >= 1)) return showToast("この条件では買えません");
+                const stop = Math.round(((c.price - c.chosen.stop) / c.price) * 1000) / 10; // 損切りの幅（%、小数1けた）
+                state.holdings.push({ code: c.s["コード"], term: "短期", stop, take: c.take, reason: "", review: "", lots: [{ shares: c.shares, cost: c.price, date }] });
+            }
+            saveHoldings();
+            showToast(`「${state.play}」の、もっている株に入れました`);
+            renderAll();
+        });
+
+        // 3つの候補をAIに相談
+        document.getElementById("checkAi").addEventListener("click", () => {
+            const c = lastCheck;
+            if (!c || c.isLong) return showToast("短期で、銘柄と値段を入れてから押してね");
+            const lines = c.cands.map((x) => x.ok
+                ? `・${x.label}：${money(c.s, x.stop)}（幅${fmt(x.width, 1)}%、1株あたり-${yen(x.perShare)}、${x.warn === "near" ? "近すぎ" : x.warn === "far" ? "広すぎ" : "OK"}）`
+                : `・${x.label}：使えない（${x.note}）`).join("\n");
+            copyText(`買う前に、損切りの値段を相談させてください。
+
+${stockLine(c.s)}
+買う予定の値段：${money(c.s, c.price)}
+${moneyLine(data)}
+
+【損切りの候補】
+${lines}
+ツールのおすすめ：${c.rec ? c.rec.label : "なし（見送り）"}
+${c.chosen ? `えらんだ候補：${c.chosen.label}／${fmtShares(c.shares)}株／損切りしたら-${yen(c.loss)}（コスト込み）` : ""}
+決算：${c.earn}
+
+どの損切りの値段がよさそうか、理由といっしょに教えてください。株の初心者にも分かるようにお願いします。`);
+        });
+
         // ----- 全部まとめて描き直す -----
         const renderAll = () => {
             document.querySelectorAll(".c-switch__btn").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === state.mode));
@@ -806,6 +1031,7 @@ fetch("data.json")
             renderStocks();
             renderHoldings();
             renderMoney();
+            renderCheck();
         };
 
         // ----- 保有フォームの準備 -----
