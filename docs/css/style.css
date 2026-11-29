@@ -1376,6 +1376,13 @@ a {
   color: #A9A9D6;
 }
 
+.p-stocks__fund-warn {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #FFD166;
+}
+
 .p-glossary__list {
   display: grid;
   gap: 10px;

@@ -482,6 +482,22 @@ function stopReason(cands, pick) {
     return parts.join("");
 }
 
+// ===== 企業の数字の注意 =====
+// ふつうでは考えにくい数字のときは、判断に使わないように注意を出す
+const PER_ODD = 100;  // PERがこれより大きい → その年の利益が一時的に少ないかも
+const ROE_ODD = 60;   // ROEがこれより大きい（またはマイナスでこれより小さい）→ データのクセかも
+
+function fundNotes(s) {
+    const notes = [];
+    if (has(s["PER"]) && s["PER"] > PER_ODD) notes.push(`PERが${PER_ODD}倍をこえています。その年の利益が一時的に少ないことが多いので、PERは判断に使わないでね`);
+    if (has(s["PER"]) && s["PER"] < 0) notes.push("PERがマイナス（赤字）です。PERは判断に使えません");
+    if (has(s["ROE%"]) && Math.abs(s["ROE%"]) > ROE_ODD) notes.push("ROEがふつうでは考えにくい数字です。データのクセかもしれないので、うのみにしないでね");
+    return notes;
+}
+// 数字に「⚠」をつけるか
+const perOdd = (s) => has(s["PER"]) && (s["PER"] > PER_ODD || s["PER"] < 0);
+const roeOdd = (s) => has(s["ROE%"]) && Math.abs(s["ROE%"]) > ROE_ODD;
+
 // ===== 銘柄を分野ごとにまとめる =====
 function groupBySector(stocks) {
     const sectors = [];
@@ -578,7 +594,7 @@ function marketLines(data) {
 }
 function stockLine(s) {
     const target = s["目標まで%"] != null ? `${Math.round(s["目標まで%"])}%` : "データなし";
-    return `・${s["銘柄"]}（${s["分野"]}）：終値 ${money(s, s["Close"])}、トレンド ${s["トレンド"]}、順張りLv.${trendScore(s)}/10、逆張りLv.${contraScore(s)}/10、RSI ${Math.round(s["RSI"])}、52週の位置 ${position(s)}%、決算 ${s["決算メモ"]}、目標株価まで ${target}、PER ${has(s["PER"]) ? fmt(s["PER"], 1) + "倍" : "-"}、PBR ${has(s["PBR"]) ? fmt(s["PBR"], 2) + "倍" : "-"}、ROE ${has(s["ROE%"]) ? fmt(s["ROE%"], 1) + "%" : "-"}、配当利回り ${has(s["配当利回り%"]) ? fmt(s["配当利回り%"], 2) + "%" : "-"}`;
+    return `・${s["銘柄"]}（${s["分野"]}）：終値 ${money(s, s["Close"])}、トレンド ${s["トレンド"]}、順張りLv.${trendScore(s)}/10、逆張りLv.${contraScore(s)}/10、RSI ${Math.round(s["RSI"])}、52週の位置 ${position(s)}%、決算 ${s["決算メモ"]}、目標株価まで ${target}、PER ${has(s["PER"]) ? fmt(s["PER"], 1) + "倍" + (perOdd(s) ? "（ふつうでない数字なので参考外）" : "") : "-"}、PBR ${has(s["PBR"]) ? fmt(s["PBR"], 2) + "倍" : "-"}、ROE ${has(s["ROE%"]) ? fmt(s["ROE%"], 1) + "%" + (roeOdd(s) ? "（ふつうでない数字なので参考外）" : "") : "-"}、配当利回り ${has(s["配当利回り%"]) ? fmt(s["配当利回り%"], 2) + "%" : "-"}`;
 }
 function holdingLine(s) {
     const info = holdingInfo(s);
@@ -758,9 +774,9 @@ fetch("data.json")
                 const target = s["目標まで%"] != null ? `目標まで ${signed(Math.round(s["目標まで%"]))}%` : s["目標株価メモ"] ? "目標株価：データ確認中" : "目標株価なし";
                 // 企業の数字（取れたものだけ）
                 const fund = [
-                    has(s["PER"]) ? `PER ${fmt(s["PER"], 1)}倍` : "",
+                    has(s["PER"]) ? `PER ${fmt(s["PER"], 1)}倍${perOdd(s) ? "⚠" : ""}` : "",
                     has(s["PBR"]) ? `PBR ${fmt(s["PBR"], 2)}倍` : "",
-                    has(s["ROE%"]) ? `ROE ${fmt(s["ROE%"], 1)}%` : "",
+                    has(s["ROE%"]) ? `ROE ${fmt(s["ROE%"], 1)}%${roeOdd(s) ? "⚠" : ""}` : "",
                     has(s["配当利回り%"]) ? `配当 ${fmt(s["配当利回り%"], 2)}%` : "",
                 ].filter(Boolean).join("｜");
                 const earnType = s["決算メモ"].includes("来週") ? "down" : "neutral";
@@ -788,6 +804,7 @@ fetch("data.json")
               ${s["出来高比"] != null ? `<span class="c-badge c-badge--neutral">出来高 13週平均の${fmt(s["出来高比"], 1)}倍</span>` : ""}
             </div>
             ${fund ? `<p class="p-stocks__fund">企業の数字：${fund}</p>` : ""}
+            ${fundNotes(s).map((n) => `<p class="p-stocks__fund-warn">⚠ ${n}</p>`).join("")}
             ${info ? `
             <div class="p-stocks__holding p-stocks__holding--${status.type}">
               <p>損益 <strong>${signed(info.plRate, 1)}%</strong>（${signed(info.plAmount, isYen(s) ? 0 : 2)}${unit(s)}）</p>
