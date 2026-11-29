@@ -80,6 +80,13 @@ def clean(v):
     v = float(v)
     return v if math.isfinite(v) else None
 
+# 数字として使える値だけ返す（"Infinity" などの文字や NaN は None にする）
+def num(v):
+    try:
+        return clean(v)
+    except (TypeError, ValueError):
+        return None
+
 # ===== 決算発表日・目標株価を取る関数 =====
 def get_events(code):
     t = yf.Ticker(code)
@@ -93,12 +100,21 @@ def get_events(code):
     except Exception:
         pass
 
-    # アナリストの目標株価（平均）
-    target = None
+    # 会社の情報（目標株価・PER・PBR・ROE・配当）
+    info = {}
     try:
-        target = t.info.get("targetMeanPrice")
+        info = t.info or {}
     except Exception:
         pass
+
+    # アナリストの目標株価（平均）
+    target = num(info.get("targetMeanPrice"))
+
+    # 企業の数字
+    # PER：株価が1株あたり利益の何倍か（低いほど利益に対して割安）
+    # PBR：株価が1株あたり純資産の何倍か（1倍より低いと、会社の資産に対して割安）
+    # ROE：株主のお金で、1年に何%の利益を出したか（高いほど効率よく稼いでいる）
+    roe = num(info.get("returnOnEquity"))
 
     # 決算までの日数とお知らせ
     note = ""
@@ -111,7 +127,15 @@ def get_events(code):
         else:
             note = f"あと{days}日"
 
-    return {"決算日": earnings, "決算メモ": note, "目標株価": target}
+    return {
+        "決算日": earnings,
+        "決算メモ": note,
+        "目標株価": target,
+        "PER": num(info.get("trailingPE")),
+        "PBR": num(info.get("priceToBook")),
+        "ROE%": roe * 100 if roe is not None else None,
+        "1株配当": num(info.get("dividendRate")),  # 1年分の配当（予想）
+    }
 
 # ===== トレンドと順張りスコアを判定する関数 =====
 def judge(d):
@@ -201,8 +225,18 @@ results = []
 for code, (name, sector, role) in stocks.items():
     data = analyze(code)
     data.update(get_events(code))
-    if data["目標株価"]:
+    if data["目標株価"] and data["Close"]:
         data["目標まで%"] = (data["目標株価"] / data["Close"] - 1) * 100
+        # 今の株価と大きくちがいすぎるときは、データが古い・分割前などの可能性があるので使わない
+        if data["目標まで%"] > 150 or data["目標まで%"] < -60:
+            data["目標株価メモ"] = "データがおかしいかも（使わない）"
+            data["目標株価"] = None
+            data["目標まで%"] = None
+    # 配当利回り：1年の配当が株価の何%か
+    if data["1株配当"] and data["Close"]:
+        data["配当利回り%"] = data["1株配当"] / data["Close"] * 100
+    # JSONに書けない値（NaNなど）を None にする
+    data = {k: clean(v) if isinstance(v, float) else v for k, v in data.items()}
     data.update(judge(data))
     data["銘柄"] = name
     data["分野"] = sector

@@ -16,7 +16,11 @@ const GLOSSARY = [
     { term: "出来高", what: "その週に売り買いされた株の数。", how: "いつもより多いときは、注目が集まっているサイン。" },
     { term: "過熱度（RSI）", what: "最近どれくらい買われたかを0〜100で表したもの。", how: "70以上は買われすぎ、30以下は売られすぎ。" },
     { term: "位置（52週）", what: "1年の安値を0%、高値を100%としたときの今の場所。", how: "100%に近いほど高値圏、0%に近いほど安値圏。" },
-    { term: "目標株価", what: "アナリストが予想する株価の平均。", how: "あくまで予想。株価が急に動くと更新が遅れることも多い。" },
+    { term: "目標株価", what: "アナリストが予想する株価の平均。", how: "あくまで予想。株価が急に動くと更新が遅れることも多い。今の株価と大きくちがいすぎるときは「データ確認中」として使わない。" },
+    { term: "PER（株価収益率）", what: "株価が、1株あたりの1年の利益の何倍か。", how: "低いほど利益に対して割安。目安は15倍前後だけど、業種によってちがうので同じ業種どうしでくらべる。" },
+    { term: "PBR（株価純資産倍率）", what: "株価が、1株あたりの会社の純資産（持ち物から借金を引いたもの）の何倍か。", how: "1倍より低いと、会社の資産に対して割安と言われる。" },
+    { term: "ROE（自己資本利益率）", what: "株主のお金を使って、1年に何%の利益を出したか。", how: "高いほど効率よく稼いでいる。8〜10%以上が目安と言われる。" },
+    { term: "配当利回り", what: "1年分の配当（予想）が、今の株価の何%か。", how: "高いほど配当が多い。ただし、株価が大きく下がって利回りが高く見えることもある。" },
     { term: "損切りライン・利確ライン", what: "「ここまで下がったら売る」「ここまで上がったら売る」と、買う前に決めておく価格。", how: "感情で判断しないためのルール。初期値の損切り-8%・利確+20%は、投資家ウィリアム・オニールの考え方が参考。" },
     { term: "平均取得単価", what: "何回かに分けて買ったときの、1株あたりの平均の値段。", how: "（買った金額の合計）÷（株数の合計）。損益はこの値段をもとに計算する。" },
     { term: "SOX指数・ドル円・米10年金利", what: "半導体業界の指数／1ドルが何円か／アメリカの長期金利。", how: "円安は輸出企業に追い風、金利上昇は成長株に逆風。" },
@@ -574,7 +578,7 @@ function marketLines(data) {
 }
 function stockLine(s) {
     const target = s["目標まで%"] != null ? `${Math.round(s["目標まで%"])}%` : "データなし";
-    return `・${s["銘柄"]}（${s["分野"]}）：終値 ${money(s, s["Close"])}、トレンド ${s["トレンド"]}、順張りLv.${trendScore(s)}/10、逆張りLv.${contraScore(s)}/10、RSI ${Math.round(s["RSI"])}、52週の位置 ${position(s)}%、決算 ${s["決算メモ"]}、目標株価まで ${target}`;
+    return `・${s["銘柄"]}（${s["分野"]}）：終値 ${money(s, s["Close"])}、トレンド ${s["トレンド"]}、順張りLv.${trendScore(s)}/10、逆張りLv.${contraScore(s)}/10、RSI ${Math.round(s["RSI"])}、52週の位置 ${position(s)}%、決算 ${s["決算メモ"]}、目標株価まで ${target}、PER ${has(s["PER"]) ? fmt(s["PER"], 1) + "倍" : "-"}、PBR ${has(s["PBR"]) ? fmt(s["PBR"], 2) + "倍" : "-"}、ROE ${has(s["ROE%"]) ? fmt(s["ROE%"], 1) + "%" : "-"}、配当利回り ${has(s["配当利回り%"]) ? fmt(s["配当利回り%"], 2) + "%" : "-"}`;
 }
 function holdingLine(s) {
     const info = holdingInfo(s);
@@ -751,7 +755,14 @@ fetch("data.json")
                 const trendText = { "上昇": "↑ 上昇中", "下落": "↓ 下落中", "転換中": "→ 転換中" }[s["トレンド"]];
                 const rsi = Math.round(s["RSI"]);
                 const pos = position(s);
-                const target = s["目標まで%"] != null ? `目標まで ${signed(Math.round(s["目標まで%"]))}%` : "目標株価なし";
+                const target = s["目標まで%"] != null ? `目標まで ${signed(Math.round(s["目標まで%"]))}%` : s["目標株価メモ"] ? "目標株価：データ確認中" : "目標株価なし";
+                // 企業の数字（取れたものだけ）
+                const fund = [
+                    has(s["PER"]) ? `PER ${fmt(s["PER"], 1)}倍` : "",
+                    has(s["PBR"]) ? `PBR ${fmt(s["PBR"], 2)}倍` : "",
+                    has(s["ROE%"]) ? `ROE ${fmt(s["ROE%"], 1)}%` : "",
+                    has(s["配当利回り%"]) ? `配当 ${fmt(s["配当利回り%"], 2)}%` : "",
+                ].filter(Boolean).join("｜");
                 const earnType = s["決算メモ"].includes("来週") ? "down" : "neutral";
                 const info = holdingInfo(s);
                 const status = info ? holdingStatus(info) : null;
@@ -776,6 +787,7 @@ fetch("data.json")
               <span class="c-badge c-badge--neutral">${target}</span>
               ${s["出来高比"] != null ? `<span class="c-badge c-badge--neutral">出来高 13週平均の${fmt(s["出来高比"], 1)}倍</span>` : ""}
             </div>
+            ${fund ? `<p class="p-stocks__fund">企業の数字：${fund}</p>` : ""}
             ${info ? `
             <div class="p-stocks__holding p-stocks__holding--${status.type}">
               <p>損益 <strong>${signed(info.plRate, 1)}%</strong>（${signed(info.plAmount, isYen(s) ? 0 : 2)}${unit(s)}）</p>

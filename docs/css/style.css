@@ -1370,6 +1370,12 @@ a {
   color: #A9A9D6;
 }
 
+.p-stocks__fund {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #A9A9D6;
+}
+
 .p-glossary__list {
   display: grid;
   gap: 10px;
