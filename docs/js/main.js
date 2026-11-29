@@ -363,6 +363,27 @@ function needSave() {
     return d === null || d >= SAVE_DAYS;
 }
 
+// ===== 成績の計算（売りの記録から） =====
+function statsOf(sells) {
+    const wins = sells.filter((r) => r.pl > 0);
+    const losses = sells.filter((r) => r.pl <= 0);
+    const sum = (list) => list.reduce((a, r) => a + r.pl, 0);
+    const avgWin = wins.length ? sum(wins) / wins.length : 0;
+    const avgLoss = losses.length ? sum(losses) / losses.length : null; // 負けがまだなければ null
+    return {
+        n: sells.length,
+        total: sum(sells),
+        winRate: sells.length ? (wins.length / sells.length) * 100 : 0,
+        avgWin,
+        avgLoss,
+        // 損益比：平均の利益が、平均の損の何倍か（1より大きいと、勝率が低くても増えやすい）
+        ratio: avgLoss ? avgWin / Math.abs(avgLoss) : null,
+        worst: losses.length ? Math.min(...losses.map((r) => r.pl)) : null, // いちばん大きい損
+        cut: sells.filter((r) => r.reasonType === "損切り").length,
+        take: sells.filter((r) => r.reasonType === "利確").length,
+    };
+}
+
 // 消す前に確認する（まちがえて消さないように）
 const confirmDelete = () => window.confirm("この記録を消しますか？（元にもどせません）");
 
@@ -654,7 +675,6 @@ fetch("data.json")
         document.getElementById("updated").textContent = data.updated;
         document.getElementById("week").textContent = `WEEK ${weekNumber(data.updated)}`;
         document.getElementById("dialogFace").innerHTML = dachsSVG(WEATHER[weather].mood, true);
-        document.getElementById("powerFace").innerHTML = dachsSVG("ふつう", true);
         document.getElementById("itemsFace").innerHTML = dachsSVG("にっこり", true);
         document.getElementById("bubble").innerHTML = addGloss(makeBubble(weather, sectors));
 
@@ -1304,6 +1324,126 @@ ${c.chosen ? `えらんだ候補：${c.chosen.label}／${fmtShares(c.shares)}株
             })
             .catch(() => renderAccuracy());
 
+        // ----- つよさ（成績） -----
+        let powerPlay = state.play;   // 練習 / 本番 / ぜんぶ
+        let powerTerm = "短期";        // 短期 / 長期 / ぜんぶ
+
+        // 見る記録をえらぶ
+        const powerRecords = () => {
+            const plays = powerPlay === "ぜんぶ" ? PLAYS : [powerPlay];
+            return plays.flatMap((p) => (p === state.play ? state.records : load(`records-${p}`, [])).map((r) => ({ ...r, play: p })))
+                .filter((r) => powerTerm === "ぜんぶ" || r.term === powerTerm);
+        };
+
+        const renderPower = () => {
+            document.querySelectorAll("[data-pplay]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.pplay === powerPlay));
+            document.querySelectorAll("[data-pterm]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.pterm === powerTerm));
+            const recs = powerRecords();
+            const sells = recs.filter((r) => r.type === "売り");
+            const st = statsOf(sells);
+            const colorOf = (n) => (n > 0 ? "p-money__up" : n < 0 ? "p-money__down" : "");
+
+            // ダックスのひとこと
+            let mood = "ふつう";
+            let talk = "売った記録がたまると、ここに成績が出るよ。まずは「かう前にしらべる」から、練習の売買をしてみよう！";
+            if (st.n) {
+                mood = st.total >= 0 ? "にっこり" : "しんぱい";
+                talk = st.total >= 0
+                    ? `${st.n}回の売買で ${signed(st.total)}円。この調子で、ルールを守っていこう！`
+                    : `${st.n}回の売買で ${signed(st.total)}円。損切りでルールを守れていれば、それも大事な経験値だよ。`;
+                if (st.n < 10) talk += "（10回より少ないうちは、たまたまのことも多いよ）";
+            }
+            document.getElementById("powerFace").innerHTML = dachsSVG(mood, true);
+            document.getElementById("powerBubble").textContent = talk;
+
+            const cell = (label, value, cls = "") => `
+          <div class="p-money__tile"><p class="p-money__label">${label}</p><p class="p-money__value ${cls}">${value}</p></div>`;
+            document.getElementById("powerStats").innerHTML = `
+          <div class="p-money__grid">
+            ${cell("累計の損益", `${signed(st.total)}円`, colorOf(st.total))}
+            ${cell("勝率", st.n ? `${fmt(st.winRate)}%` : "-")}
+            ${cell("平均の利益", st.n ? `${signed(st.avgWin)}円` : "-", "p-money__up")}
+            ${cell("平均の損", st.avgLoss !== null ? `${signed(st.avgLoss)}円` : "-", "p-money__down")}
+          </div>
+          <div class="p-money__row p-money__row--box"><span>売買の回数（売った回数）</span><span>${st.n}回（利確 ${st.take}・損切り ${st.cut}・そのほか ${st.n - st.take - st.cut}）</span></div>
+          <div class="p-money__row p-money__row--box"><span>損益比（平均の利益 ÷ 平均の損）</span><span>${st.ratio ? fmt(st.ratio, 2) : "-"}</span></div>
+          <div class="p-money__row p-money__row--box"><span>いちばん大きい損</span><span class="p-money__down">${st.worst !== null ? `${signed(st.worst)}円` : "-"}</span></div>
+          <p class="p-money__note">損益はコスト込み。損益比が1より大きいと、勝率が5割より低くてもお金は増えやすくなります。</p>`;
+
+            // 順張りと逆張り・許容損失ごと（同じ形の表）
+            const table = (groups) => `
+          <div class="p-power__table">
+            <span class="p-acc__head"></span><span class="p-acc__head">回数</span><span class="p-acc__head">勝率</span><span class="p-acc__head">損益</span>
+            ${groups.map(([label, list]) => {
+                const g = statsOf(list);
+                return `<span>${label}</span><span>${g.n}</span><span>${g.n ? `${fmt(g.winRate)}%` : "-"}</span><span class="${colorOf(g.total)}">${g.n ? `${signed(g.total)}円` : "-"}</span>`;
+            }).join("")}
+          </div>`;
+            document.getElementById("powerModes").innerHTML = table([
+                ["順張り", sells.filter((r) => r.mode === "順張り")],
+                ["逆張り", sells.filter((r) => r.mode === "逆張り")],
+            ]) + `<p class="p-money__note">買ったときのモードで分けています。</p>`;
+            document.getElementById("powerRisks").innerHTML = table([1, 2, 3].map((p) => [`${p}%`, sells.filter((r) => r.risk === p)]))
+                + `<p class="p-money__note">買ったときの許容損失で分けています。3%は例外なので、2%とくらべてみよう。</p>`;
+
+            // ツールの判断と、自分の判断
+            const decided = recs.filter((r) => r.type === "買い" || r.type === "見送り");
+            const same = decided.filter((r) => sameJudge(r.tool, r.my)).length;
+            document.getElementById("powerAgree").innerHTML = `
+          <div class="p-money__row p-money__row--box"><span>ツールと同じ判断をした回数</span><span>${decided.length ? `${same} / ${decided.length}回（${fmt((same / decided.length) * 100)}%）` : "-"}</span></div>`;
+
+            // 長期保有のようす（今の「練習／本番」の保有から）
+            const longs = state.holdings.filter((h) => h.term === "長期")
+                .map((h) => ({ h, s: data.stocks.find((x) => x["コード"] === h.code) }))
+                .filter((x) => x.s);
+            const now = today();
+            document.getElementById("powerLong").innerHTML = longs.length ? longs.map(({ h, s }) => {
+                const info = holdingInfo(s);
+                const over = h.review && h.review <= now;
+                return `
+          <div class="p-money__frame">
+            <div class="p-money__row"><span>${s["銘柄"]} ${fmtShares(info.h.shares)}株（${state.play}）</span><span class="${colorOf(info.plRate)}">${signed(info.plRate, 1)}%</span></div>
+            <p class="p-money__note">持つ理由：${h.reason || "（まだ書いていません）"}</p>
+            <p class="${over ? "p-money__warn" : "p-money__note"}">次の見直し：${h.review || "まだ決めていません"}${over ? "（見直しの日になりました。持つ理由がまだ続いているか確認しよう）" : ""}</p>
+          </div>`;
+            }).join("") : `<p class="p-money__note">長期で持っている株はありません（「${state.play}」）</p>`;
+
+            // ふりかえり（売ったときのひとこと、新しい順に5つ）
+            const notes = [...sells].filter((r) => r.comment).reverse().slice(0, 5);
+            document.getElementById("powerNotes").innerHTML = notes.length
+                ? `<ul class="p-money__list">${notes.map((r) => `<li class="p-power__note"><span class="p-money__label">${r.date} ${r.name}（${r.reasonType}・<span class="${colorOf(r.pl)}">${signed(r.pl)}円</span>）</span><span>${r.comment}</span></li>`).join("")}</ul>`
+                : `<p class="p-money__note">売ったときの「ひとことふりかえり」が、ここに並びます。</p>`;
+        };
+
+        document.getElementById("powerPlay").addEventListener("click", (e) => {
+            const b = e.target.closest("[data-pplay]");
+            if (b) { powerPlay = b.dataset.pplay; renderPower(); }
+        });
+        document.getElementById("powerTerm").addEventListener("click", (e) => {
+            const b = e.target.closest("[data-pterm]");
+            if (b) { powerTerm = b.dataset.pterm; renderPower(); }
+        });
+
+        // ふりかえりをAIに相談
+        document.getElementById("powerAi").addEventListener("click", () => {
+            const recs = powerRecords();
+            const st = statsOf(recs.filter((r) => r.type === "売り"));
+            const line = (r) => {
+                if (r.type === "売り") return `・${r.date} 売り ${r.name} ${fmtShares(r.shares)}株 ${signed(r.pl)}円（${signed(r.plPct, 1)}%）理由：${r.reasonType}／買ったときのモード：${r.mode}・許容損失${r.risk}%${r.comment ? `／ひとこと：${r.comment}` : ""}`;
+                if (r.type === "買い") return `・${r.date} 買い ${r.name} ${fmtShares(r.shares)}株（${r.term}）ツール：${r.tool}（${r.mode} Lv.${r.lv}）${r.term === "短期" ? `／損切り-${r.stop}%・利確+${r.take}%` : ""}${r.reason ? `／理由：${r.reason}` : ""}`;
+                return `・${r.date} 見送り ${r.name} ツール：${r.tool}（${r.mode} Lv.${r.lv}）${r.reason ? `／理由：${r.reason}` : ""}`;
+            };
+            copyText(`私が作った投資判断補助ツールでつけている、売買の記録（${powerPlay}・${powerTerm}）です。
+
+【成績】売った回数 ${st.n}回｜累計 ${signed(st.total)}円｜勝率 ${st.n ? fmt(st.winRate) : "-"}%｜平均の利益 ${signed(st.avgWin)}円｜平均の損 ${st.avgLoss !== null ? signed(st.avgLoss) : "-"}円｜損益比 ${st.ratio ? fmt(st.ratio, 2) : "-"}
+${moneyLine(data)}
+
+【記録（古い順）】
+${recs.length ? recs.map(line).join("\n") : "まだありません"}
+
+この記録から、私の売買のクセ（よいところ・直したほうがいいところ）を見つけて、次に気をつけることを教えてください。株の初心者にも分かるようにお願いします。`, "ふりかえりをコピーしました。Claudeに貼り付けて相談してね");
+        });
+
         // ----- 全部まとめて描き直す -----
         const renderAll = () => {
             document.querySelectorAll(".c-switch__btn").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === state.mode));
@@ -1316,6 +1456,7 @@ ${c.chosen ? `えらんだ候補：${c.chosen.label}／${fmtShares(c.shares)}株
             renderRecords();
             renderSave();
             renderAccuracy();
+            renderPower();
             // 売る記録のフォームは、開いて入力している途中なら書きかえない
             if (!document.getElementById("sellFormWrap").open) fillSellForm(sellForm.elements.code.value);
         };
@@ -1542,6 +1683,7 @@ ${c.chosen ? `えらんだ候補：${c.chosen.label}／${fmtShares(c.shares)}株
             if (!btn || btn.dataset.play === state.play) return;
             state.play = btn.dataset.play;
             save("play", state.play);
+            powerPlay = state.play;
             loadPlay();
             resetForm();
             fillMoneyForm();

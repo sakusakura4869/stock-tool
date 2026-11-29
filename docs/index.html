@@ -358,8 +358,40 @@
         <div class="p-room" id="room-power" hidden>
             <div class="c-dialog">
                 <div class="c-dialog__who"><span id="powerFace"></span>ダックス</div>
-                <p class="c-dialog__text">ここには、ぼうけんの記録（売買の記録）がたまると、成績が出るよ。今はじゅんび中！</p>
+                <p class="c-dialog__text" id="powerBubble"></p>
             </div>
+
+            <!-- ===== ダックスのつよさ（成績） ===== -->
+            <section class="c-card p-money p-power">
+                <h2 class="c-card__title" data-icon="heart">ダックスのつよさ</h2>
+                <div class="p-power__filters">
+                    <div class="p-money__chips" id="powerPlay" role="group" aria-label="練習と本番">
+                        <button class="p-money__chip" type="button" data-pplay="練習">練習</button>
+                        <button class="p-money__chip" type="button" data-pplay="本番">本番</button>
+                        <button class="p-money__chip" type="button" data-pplay="ぜんぶ">ぜんぶ</button>
+                    </div>
+                    <div class="p-money__chips" id="powerTerm" role="group" aria-label="短期と長期">
+                        <button class="p-money__chip" type="button" data-pterm="短期">短期</button>
+                        <button class="p-money__chip" type="button" data-pterm="長期">長期</button>
+                        <button class="p-money__chip" type="button" data-pterm="ぜんぶ">ぜんぶ</button>
+                    </div>
+                </div>
+                <div class="p-money__box" id="powerStats"></div>
+            </section>
+
+            <div class="p-room__row">
+                <!-- 順張りと逆張り -->
+                <section class="c-card p-money">
+                    <h2 class="c-card__title" data-icon="sword">順張りと逆張り</h2>
+                    <div class="p-money__box" id="powerModes"></div>
+                </section>
+                <!-- 許容損失ごとの成績 -->
+                <section class="c-card p-money">
+                    <h2 class="c-card__title" data-icon="coin">許容損失ごとの成績</h2>
+                    <div class="p-money__box" id="powerRisks"></div>
+                </section>
+            </div>
+
             <!-- ===== ツールの判断は当たってる？ ===== -->
             <section class="c-card p-money p-acc">
                 <h2 class="c-card__title" data-icon="glass">ツールの判断は当たってる？</h2>
@@ -369,11 +401,22 @@
                     <button class="p-money__chip" type="button" data-acc="13" aria-pressed="false">13週後</button>
                 </div>
                 <div id="accuracy"></div>
+                <div class="p-money__box" id="powerAgree"></div>
             </section>
 
-            <section class="c-card">
-                <h2 class="c-card__title" data-icon="heart">ダックスのつよさ</h2>
-                <p class="c-card__lead">累計の損益・勝率・順張りと逆張りの比べ・ツールの判断の当たり具合などを、このあと作ります。</p>
+            <!-- ===== 長期保有のようす ===== -->
+            <section class="c-card p-money">
+                <h2 class="c-card__title" data-icon="bag">長期保有のようす</h2>
+                <p class="c-card__lead">長期の株は勝ち負けではなく、「持つ理由」がまだ続いているかで見ます。</p>
+                <div class="p-money__box" id="powerLong"></div>
+            </section>
+
+            <!-- ===== ふりかえり ===== -->
+            <section class="c-card p-money">
+                <h2 class="c-card__title" data-icon="book">ふりかえり</h2>
+                <div class="p-money__box" id="powerNotes"></div>
+                <button class="c-button c-button--primary" type="button" id="powerAi">ふりかえりをAIに相談（コピー）</button>
+                <p class="p-money__note">売買の記録と成績をまとめてコピーします。自分のクセをAIに見つけてもらおう。</p>
             </section>
         </div>
     </main>

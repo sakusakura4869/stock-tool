@@ -1,0 +1,33 @@
+@use "../../foundation/variables" as *;
+
+// つよさ（成績）
+.p-power {
+  &__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+
+  // 順張りと逆張り・許容損失ごとの表
+  &__table {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 40px 56px 88px;
+    gap: 6px 8px;
+    padding: 10px 12px;
+    border: 2px solid $color-border;
+    border-radius: 6px;
+    font-size: 12px;
+
+    > span:not(:nth-child(4n + 1)) {
+      text-align: right;
+    }
+  }
+
+  &__note {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+}
