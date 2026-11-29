@@ -1041,6 +1041,64 @@ a {
   accent-color: #4EF3C9;
 }
 
+.p-log__list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 768px) {
+  .p-log__list {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+}
+.p-log__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 2px solid #3D3D7A;
+  border-left-width: 6px;
+  border-radius: 6px;
+}
+.p-log__item--buy {
+  border-left-color: #4EF3C9;
+}
+.p-log__item--sell {
+  border-left-color: #FF2E88;
+}
+.p-log__item--skip {
+  border-left-color: #8E8EB8;
+}
+.p-log__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.p-log__type {
+  color: #FFD166;
+}
+.p-log__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.p-log__judge, .p-log__text {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.p-log__sub {
+  font-size: 11px;
+  line-height: 1.6;
+  color: #A9A9D6;
+}
+
+.p-log__item .p-holdings__link {
+  align-self: flex-start;
+}
+
 .p-stocks__head {
   display: flex;
   flex-wrap: wrap;

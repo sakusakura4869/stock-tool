@@ -183,6 +183,10 @@
                         <span>利確（+%）</span>
                         <input type="number" name="take" min="0" step="any" inputmode="decimal" value="20">
                     </label>
+                    <label class="p-holdings__field p-holdings__field--wide js-short">
+                        <span>理由（なぜ買う？／なぜ見送る？）</span>
+                        <textarea name="buyReason" rows="2"></textarea>
+                    </label>
                     <label class="p-holdings__field p-holdings__field--wide js-long" hidden>
                         <span>持つ理由（長く持ちたい理由）</span>
                         <textarea name="reason" rows="2"></textarea>
@@ -195,6 +199,7 @@
                 <div class="p-money__box" id="checkResult"></div>
                 <div class="p-check__btns">
                     <button class="c-button c-button--primary" type="button" id="checkAdd">この内容で「もっている株」に入れる</button>
+                    <button class="c-button" type="button" id="checkSkip">今回は見送る（記録だけ残す）</button>
                     <button class="c-button" type="button" id="checkAi">3つの候補をAIに相談（コピー）</button>
                 </div>
             </section>
@@ -256,6 +261,36 @@
                     </form>
                 </details>
 
+                <details class="p-holdings__panel" id="sellFormWrap">
+                    <summary class="p-holdings__summary">売った記録をつける</summary>
+                    <form class="p-holdings__form" id="sellForm">
+                        <label class="p-holdings__field p-holdings__field--wide">
+                            <span>売った株</span>
+                            <select name="code"></select>
+                        </label>
+                        <label class="p-holdings__field">
+                            <span>株数</span>
+                            <input type="number" name="shares" min="0" step="any" inputmode="decimal">
+                        </label>
+                        <label class="p-holdings__field">
+                            <span>売った値段（<span id="sellUnit"></span>）</span>
+                            <input type="number" name="price" min="0" step="any" inputmode="decimal">
+                        </label>
+                        <fieldset class="p-holdings__term">
+                            <legend>売った理由</legend>
+                            <label><input type="radio" name="reasonType" value="損切り" checked> 損切り</label>
+                            <label><input type="radio" name="reasonType" value="利確"> 利確</label>
+                            <label><input type="radio" name="reasonType" value="そのほか"> そのほか</label>
+                        </fieldset>
+                        <label class="p-holdings__field p-holdings__field--wide">
+                            <span>ひとことふりかえり（よかったこと・次に気をつけること）</span>
+                            <textarea name="comment" rows="2"></textarea>
+                        </label>
+                        <p class="p-holdings__hint">損益は、おかねの設定の「コスト見込み」を引いて計算します。一部だけ売ったときは、平均取得単価はそのままで株数だけ減ります。</p>
+                        <button class="c-button c-button--primary p-holdings__submit" type="submit">記録する</button>
+                    </form>
+                </details>
+
                 <details class="p-holdings__panel">
                     <summary class="p-holdings__summary">損切り・利確の数字について</summary>
                     <div class="p-holdings__memo">
@@ -288,6 +323,13 @@
                         </div>
                     </div>
                 </details>
+            </section>
+
+            <!-- ===== ぼうけんのきろく ===== -->
+            <section class="c-card p-log">
+                <h2 class="c-card__title" data-icon="book">ぼうけんのきろく（売買記録）</h2>
+                <p class="c-card__lead" id="recordLead"></p>
+                <ul class="p-log__list" id="recordList"></ul>
             </section>
         </div>
 

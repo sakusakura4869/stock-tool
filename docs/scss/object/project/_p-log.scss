@@ -1,0 +1,66 @@
+@use "../../foundation/variables" as *;
+@use "../../foundation/mixin" as *;
+
+// ぼうけんのきろく（売買記録）
+.p-log {
+  &__list {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+
+    @include mq {
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    }
+  }
+
+  &__item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 2px solid $color-border;
+    border-left-width: 6px;
+    border-radius: 6px;
+
+    // 左の太い線の色で、買い・売り・見送りを見分ける
+    &--buy { border-left-color: $color-green; }
+    &--sell { border-left-color: $color-pink; }
+    &--skip { border-left-color: $color-gray; }
+  }
+
+  &__top {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  &__type {
+    color: $color-gold;
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  &__judge,
+  &__text {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  &__sub {
+    font-size: 11px;
+    line-height: 1.6;
+    color: $color-text-sub;
+  }
+}
+
+// 「この記録を消す」は左にそろえる
+.p-log__item .p-holdings__link {
+  align-self: flex-start;
+}
