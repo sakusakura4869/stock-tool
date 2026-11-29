@@ -1099,6 +1099,22 @@ a {
   align-self: flex-start;
 }
 
+.p-save.is-alert {
+  border-color: #FF2E88;
+}
+.p-save__btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.p-save__notes {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 11px;
+  line-height: 1.7;
+  color: #A9A9D6;
+}
+
 .p-stocks__head {
   display: flex;
   flex-wrap: wrap;

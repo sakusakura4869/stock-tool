@@ -1,0 +1,23 @@
+@use "../../foundation/variables" as *;
+
+// セーブ（バックアップ）
+.p-save {
+  // しばらくセーブしていないときは、フチをピンクに
+  &.is-alert {
+    border-color: $color-pink;
+  }
+
+  &__btns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  &__notes {
+    margin: 0;
+    padding-left: 1.2em;
+    font-size: 11px;
+    line-height: 1.7;
+    color: $color-text-sub;
+  }
+}

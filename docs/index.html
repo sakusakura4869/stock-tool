@@ -309,20 +309,6 @@
                     </div>
                 </details>
 
-                <details class="p-holdings__panel">
-                    <summary class="p-holdings__summary">セーブ・ロード（PC⇔スマホでデータを移す）</summary>
-                    <div class="p-holdings__transfer">
-                        <p class="p-holdings__hint">①移す元で「書き出し」→ コピーされた文字を、②移す先の下の欄に貼り付けて「読み込み」。</p>
-                        <label class="p-holdings__field p-holdings__field--wide">
-                            <span>保有データ</span>
-                            <textarea id="transferText" rows="3"></textarea>
-                        </label>
-                        <div class="p-holdings__transfer-btns">
-                            <button class="c-button" type="button" id="exportBtn">書き出し（コピー）</button>
-                            <button class="c-button" type="button" id="importBtn">読み込み</button>
-                        </div>
-                    </div>
-                </details>
             </section>
 
             <!-- ===== ぼうけんのきろく ===== -->
@@ -330,6 +316,39 @@
                 <h2 class="c-card__title" data-icon="book">ぼうけんのきろく（売買記録）</h2>
                 <p class="c-card__lead" id="recordLead"></p>
                 <ul class="p-log__list" id="recordList"></ul>
+            </section>
+
+            <!-- ===== セーブ（バックアップ） ===== -->
+            <section class="c-card p-money p-save" id="saveTab">
+                <h2 class="c-card__title" data-icon="save">セーブ（バックアップ）</h2>
+                <div class="p-money__row p-money__row--box"><span>前回のセーブ</span><span id="saveLast"></span></div>
+                <div class="p-save__btns">
+                    <button class="c-button c-button--primary" type="button" id="saveFileBtn">ファイルでセーブ</button>
+                    <button class="c-button" type="button" id="loadFileBtn">ファイルからロード</button>
+                    <input type="file" id="loadFile" accept=".json,application/json" hidden>
+                </div>
+                <p class="p-money__note">練習と本番の両方（もっている株・おかねの設定・ぼうけんのきろく）が、1つのファイル（dachs-quest-save-日付.json）に入ります。</p>
+                <ul class="p-save__notes">
+                    <li>iPhone：「ファイル」アプリの「ダウンロード」へ。iCloud Driveに移しておくと安心</li>
+                    <li>Android：「ダウンロード」フォルダへ。Googleドライブに移しておくと安心</li>
+                    <li>PCとスマホでデータを移すときも、セーブしたファイルをもう一方でロード</li>
+                    <li>Claudeに添付して「わたしのクセを教えて」と聞くこともできます</li>
+                    <li class="p-money__down">持っている株と記録が入っているので、GitHubには上げない</li>
+                </ul>
+                <details class="p-holdings__panel">
+                    <summary class="p-holdings__summary">文章でコピー／貼り付けてロード</summary>
+                    <div class="p-holdings__transfer">
+                        <p class="p-holdings__hint">ファイルが使いにくいときは、①「文章でコピー」→ ②もう一方の端末で下の欄に貼り付けて「貼り付けてロード」。</p>
+                        <label class="p-holdings__field p-holdings__field--wide">
+                            <span>セーブの文章</span>
+                            <textarea id="transferText" rows="3"></textarea>
+                        </label>
+                        <div class="p-holdings__transfer-btns">
+                            <button class="c-button" type="button" id="exportBtn">文章でコピー</button>
+                            <button class="c-button" type="button" id="importBtn">貼り付けてロード</button>
+                        </div>
+                    </div>
+                </details>
             </section>
         </div>
 

@@ -367,6 +367,60 @@ function moneyInfo(stocks) {
     };
 }
 
+// ===== セーブ（バックアップ） =====
+// 練習・本番の両方の「保有・おかねの設定・記録」と、順張り／逆張りを1つにまとめる
+const SAVE_DAYS = 7; // この日数セーブしていなかったら、お知らせする
+
+function makeSave() {
+    const plays = {};
+    PLAYS.forEach((p) => {
+        plays[p] = {
+            holdings: load(`holdings-${p}`, []),
+            money: load(`money-${p}`, {}),
+            records: load(`records-${p}`, []),
+        };
+    });
+    return { app: "dachs-quest", version: 1, savedAt: new Date().toISOString(), mode: state.mode, play: state.play, plays };
+}
+
+// セーブを読み込む（前の形＝今の練習／本番だけのデータ・保有のリストだけ、も読める）
+function applySave(v) {
+    if (v && v.app === "dachs-quest" && v.plays) {
+        PLAYS.forEach((p) => {
+            const d = v.plays[p];
+            if (!d) return;
+            save(`holdings-${p}`, Array.isArray(d.holdings) ? d.holdings : []);
+            save(`money-${p}`, d.money || {});
+            save(`records-${p}`, Array.isArray(d.records) ? d.records : []);
+        });
+        if (v.mode) { state.mode = v.mode; save("mode", v.mode); }
+        if (PLAYS.includes(v.play)) { state.play = v.play; save("play", v.play); }
+        // ロードしたセーブの日を「前回のセーブ」にする（その日の内容はファイルに残っているので）
+        if (v.savedAt) save("lastSave", v.savedAt);
+    } else {
+        const list = Array.isArray(v) ? v : v && v.holdings;
+        if (!Array.isArray(list)) throw new Error("読めない形です");
+        save(`holdings-${state.play}`, list);
+        if (!Array.isArray(v) && v.money) save(`money-${state.play}`, v.money);
+        if (!Array.isArray(v) && Array.isArray(v.records)) save(`records-${state.play}`, v.records);
+    }
+    loadPlay();
+}
+
+// 前回セーブしてから何日たったか（一度もなければ null）
+function daysSinceSave() {
+    const last = load("lastSave", null);
+    if (!last) return null;
+    return Math.floor((Date.now() - new Date(last).getTime()) / 86400000);
+}
+// セーブをすすめるか（データが何もなければ、すすめない）
+function needSave() {
+    const hasData = PLAYS.some((p) => load(`holdings-${p}`, []).length || load(`records-${p}`, []).length);
+    if (!hasData) return false;
+    const d = daysSinceSave();
+    return d === null || d >= SAVE_DAYS;
+}
+
 // 消す前に確認する（まちがえて消さないように）
 const confirmDelete = () => window.confirm("この記録を消しますか？（元にもどせません）");
 
@@ -852,7 +906,13 @@ fetch("data.json")
             // ダックスのひとこと（連続損切りが決めた回数になったら「休もう」）
             const streak = lossStreak();
             document.getElementById("itemsFace").innerHTML = dachsSVG(streak >= m.rest ? "しんぱい" : "にっこり", true);
-            if (streak >= m.rest) {
+            if (needSave()) {
+                document.getElementById("itemsFace").innerHTML = dachsSVG("しんぱい", true);
+                const d = daysSinceSave();
+                document.getElementById("itemsBubble").innerHTML = d === null
+                    ? "まだ一度もセーブしていないよ。いちばん下の「セーブ」で、ファイルに残しておこう！"
+                    : `前回のセーブから${d}日たったよ。そろそろセーブしよう！`;
+            } else if (streak >= m.rest) {
                 document.getElementById("itemsBubble").innerHTML = `損切りが${streak}回つづいたよ。ルールどおり、少し休もう。次の週は新しく買わずに、ふりかえりをしようね。`;
             } else document.getElementById("itemsBubble").innerHTML = (state.play === "練習"
                 ? "今は「れんしゅう」だよ。ここで買ったことにした株は、本番のお金とは別に記録するね。"
@@ -1245,6 +1305,7 @@ ${c.chosen ? `えらんだ候補：${c.chosen.label}／${fmtShares(c.shares)}株
             renderMoney();
             renderCheck();
             renderRecords();
+            renderSave();
             // 売る記録のフォームは、開いて入力している途中なら書きかえない
             if (!document.getElementById("sellFormWrap").open) fillSellForm(sellForm.elements.code.value);
         };
@@ -1367,29 +1428,82 @@ ${c.chosen ? `えらんだ候補：${c.chosen.label}／${fmtShares(c.shares)}株
             renderAll();
         });
 
-        // PC⇔スマホでデータを移す
+        // ----- セーブ（バックアップ） -----
+        const renderSave = () => {
+            const last = load("lastSave", null);
+            const d = daysSinceSave();
+            const lastEl = document.getElementById("saveLast");
+            lastEl.textContent = last ? `${new Date(last).toLocaleDateString("ja-JP")}（${d === 0 ? "今日" : `${d}日前`}）` : "まだセーブしていません";
+            lastEl.className = needSave() ? "p-money__down" : "p-money__gold";
+            document.getElementById("saveTab").classList.toggle("is-alert", needSave());
+        };
+        const markSaved = () => {
+            save("lastSave", new Date().toISOString());
+            renderAll();
+        };
+        // 読み込んだあと、画面をぜんぶ作り直す
+        const afterLoad = () => {
+            document.querySelectorAll(".c-switch__btn").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === state.mode));
+            resetForm();
+            fillMoneyForm();
+            renderAll();
+        };
+
+        // ファイルでセーブ（ダウンロード）
+        document.getElementById("saveFileBtn").addEventListener("click", () => {
+            const blob = new Blob([JSON.stringify(makeSave(), null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `dachs-quest-save-${today()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            markSaved();
+            showToast("セーブしました（ファイルをダウンロード）");
+        });
+
+        // ファイルからロード
+        const loadFile = document.getElementById("loadFile");
+        document.getElementById("loadFileBtn").addEventListener("click", () => loadFile.click());
+        loadFile.addEventListener("change", () => {
+            const file = loadFile.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const v = JSON.parse(reader.result);
+                    if (!window.confirm("今のデータを、このセーブの内容で上書きします。よいですか？")) return;
+                    applySave(v);
+                    afterLoad();
+                    showToast("ロードしました");
+                } catch (err) {
+                    showToast("読み込めませんでした。ダックスのセーブファイルをえらんでね");
+                } finally {
+                    loadFile.value = "";
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        // 文章でコピー／貼り付けてロード（ファイルが使いにくいとき）
         const transfer = document.getElementById("transferText");
-        // 今の「練習／本番」の保有と、おかねの設定をまとめて書き出す
         document.getElementById("exportBtn").addEventListener("click", () => {
-            transfer.value = JSON.stringify({ play: state.play, holdings: state.holdings, money: state.money, records: state.records });
-            copyText(transfer.value, `「${state.play}」のデータをコピーしました。もう一方の端末で同じ「${state.play}」にして読み込んでね`);
+            transfer.value = JSON.stringify(makeSave());
+            copyText(transfer.value, "セーブの文章をコピーしました。もう一方の端末で貼り付けてロードしてね");
+            markSaved();
         });
         document.getElementById("importBtn").addEventListener("click", () => {
             try {
                 const v = JSON.parse(transfer.value);
-                // 前の形（保有のリストだけ）も読めるようにする
-                const list = Array.isArray(v) ? v : v.holdings;
-                if (!Array.isArray(list)) throw new Error();
-                state.holdings = migrate(list);
-                if (!Array.isArray(v) && v.money) state.money = { ...MONEY_DEFAULT, ...v.money };
-                if (!Array.isArray(v) && Array.isArray(v.records)) state.records = v.records;
-                saveRecords();
-                saveHoldings();
-                saveMoney();
-                showToast(`「${state.play}」に読み込みました`);
-                renderAll();
+                if (!window.confirm("今のデータを、この内容で上書きします。よいですか？")) return;
+                applySave(v);
+                afterLoad();
+                transfer.value = "";
+                showToast("ロードしました");
             } catch (err) {
-                showToast("読み込めませんでした。書き出したデータをそのまま貼り付けてね");
+                showToast("読み込めませんでした。コピーした文章をそのまま貼り付けてね");
             }
         });
 
