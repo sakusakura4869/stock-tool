@@ -1,0 +1,78 @@
+@use "../../foundation/variables" as *;
+
+// あそびかた（使い方）
+.p-guide {
+  &__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 32px;
+    list-style: none;
+    cursor: pointer;
+
+    // 三角の印は消して、右の「ひらく／とじる」で見せる
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  &__open {
+    flex: none;
+    padding: 2px 10px;
+    border: 2px solid $color-border;
+    border-radius: 4px;
+    font-size: 12px;
+    color: $color-text-sub;
+  }
+
+  &[open] &__open {
+    font-size: 0; // 「ひらく」を消して
+  }
+
+  &[open] &__open::after {
+    content: "とじる";
+    font-size: 12px;
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  &__title {
+    font-size: 14px;
+    color: $color-gold;
+
+    &::before {
+      content: "▶ ";
+    }
+  }
+
+  &__list {
+    margin: 0;
+    padding-left: 1.4em;
+    font-size: 13px;
+    line-height: 1.8;
+
+    b {
+      font-weight: normal;
+      color: $color-green;
+    }
+
+    &--dot {
+      list-style: disc;
+    }
+  }
+
+  &__note {
+    padding: 8px 12px;
+    border: 2px solid $color-border;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: $color-text-sub;
+  }
+}
