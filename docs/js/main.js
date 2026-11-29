@@ -182,8 +182,6 @@ const toYen = (s, n) => (isYen(s) ? n : n * USDJPY);
 // +12% / -3% のように符号付きで表示
 const signed = (n, digits = 0) => `${n > 0 ? "+" : ""}${fmt(n, digits)}`;
 
-// 52週の位置（0〜100%）
-const position = (s) => Math.round(((s["Close"] - s["Low52"]) / (s["High52"] - s["Low52"])) * 100);
 
 // 注意サインがあるか（過熱・来週決算・損切りラインに近い）
 const isCaution = (s) => s["RSI"] >= 70 || s["決算メモ"].includes("来週") || (holdingInfo(s)?.stopLeft ?? 99) <= 3;
@@ -208,62 +206,6 @@ function showToast(message) {
 function copyText(text, message = "コピーしました。Claudeに貼り付けて相談してね") {
     navigator.clipboard.writeText(text).then(() => showToast(message));
 }
-
-// ===== Lv.の計算（順張り・逆張り 各10項目） =====
-// 市場のデータと天気は、データを読み込んだときに入れる
-const CTX = { market: {}, weather: "" };
-
-// その銘柄の「分野の流れ」を見る指数
-function sectorIndex(s) {
-    if (s["分野"] === "半導体" || s["分野"] === "AI") return CTX.market["SOX（半導体）"];
-    return s["コード"] && s["コード"].endsWith(".T") ? CTX.market["日経平均"] : CTX.market["ナスダック"];
-}
-
-// 数字があるときだけ比べる（データがないときは「当てはまらない」にする）
-const has = (v) => v !== null && v !== undefined;
-
-// 順張りの10項目：[項目名, 当てはまるか]
-// （どの銘柄にも当てはまる「天気」「決算」は、点数ではなく注意サインで見る）
-function trendChecks(s) {
-    const idx = sectorIndex(s);
-    const up = s["トレンド"] === "上昇";
-    const gap = s["目標まで%"];
-    return [
-        ["終値が13週線より上", s["Close"] > s["MA13"]],
-        ["13週線が26週線より上", s["MA13"] > s["MA26"]],
-        ["終値が26週線より上", s["Close"] > s["MA26"]],
-        ["RSIが50〜70（勢いがあって過熱していない）", s["RSI"] >= 50 && s["RSI"] <= 70],
-        ["1年の高値の90%以上", s["Close"] >= s["High52"] * 0.9],
-        ["上がった週に出来高が2割以上増えている", s["Close"] > s["MA13"] && has(s["出来高比"]) && s["出来高比"] >= 1.2 && s["前週比%"] > 0],
-        ["13週線が上向き", has(s["13週線の傾き%"]) && s["13週線の傾き%"] > 0],
-        ["分野（または市場）の指数も13週線より上", !!idx && idx["Close"] > idx["MA13"]],
-        ["上昇トレンドで、今週も上がった", up && has(s["前週比%"]) && s["前週比%"] > 0],
-        ["上昇トレンドで、目標株価までまだ余地がある", up && gap != null && gap >= 0],
-    ];
-}
-
-// 逆張りの10項目
-function contraChecks(s) {
-    const gap = s["目標まで%"];
-    const notUp = s["トレンド"] !== "上昇";
-    const slope = s["13週線の傾き%"];
-    return [
-        ["上昇トレンドではない（下がっている・転換中）", notUp],
-        ["RSIが35以下（売られすぎ寄り）", s["RSI"] <= 35],
-        ["52週の位置が30%以下（1年の安値圏）", position(s) <= 30],
-        ["13週線より10%以上下（短期で大きく下げた）", s["Close"] <= s["MA13"] * 0.9],
-        ["26週線より10%以上下（半年の平均より大きく下）", s["Close"] <= s["MA26"] * 0.9],
-        ["目標株価まで+20%以上", gap != null && gap >= 20],
-        ["安値圏だけど、1年の安値から10%以上戻している", position(s) <= 40 && s["Close"] >= s["Low52"] * 1.1],
-        ["13週線は下向きだけど、下がり方がゆるやか（4週で-3%以内）", has(slope) && slope < 0 && slope >= -3],
-        ["下がっている中で、終値が先週より上（下げ止まりの兆し）", notUp && has(s["前週比%"]) && s["前週比%"] > 0],
-        ["売られすぎ寄りで出来高が多い（売りが出つくした可能性）", s["RSI"] <= 40 && has(s["出来高比"]) && s["出来高比"] >= 1.2],
-    ];
-}
-
-const countOk = (checks) => checks.filter(([, ok]) => ok).length;
-const trendScore = (s) => countOk(trendChecks(s));
-const contraScore = (s) => countOk(contraChecks(s));
 
 // 今のモードのスコア・項目
 const score = (s) => (state.mode === "逆張り" ? contraScore(s) : trendScore(s));
@@ -425,19 +367,9 @@ function needSave() {
 const confirmDelete = () => window.confirm("この記録を消しますか？（元にもどせません）");
 
 // ===== ツールの判断（今週の判定） =====
-// Lv.と過熱ぐあいから、4つのどれかにする
-// ・Lv.3以下 → 購入見送り
-// ・過熱している（RSI 70以上、または1年の高値圏90%以上）→ 押し目待ち（少し下がるのを待つ）
-// ・Lv.7以上 → 買い候補
-// ・それ以外 → 様子見
+// 決め方は js/judge.js の judgeOf()（毎週の記録にも同じものを使う）
 const JUDGE_TYPE = { "買い候補": "up", "押し目待ち": "info", "様子見": "neutral", "購入見送り": "down" };
-function toolJudge(s) {
-    const lv = score(s);
-    if (lv <= 3) return "購入見送り";
-    if (s["RSI"] >= 70 || position(s) >= 90) return "押し目待ち";
-    if (lv >= 7) return "買い候補";
-    return "様子見";
-}
+const toolJudge = (s) => judgeOf(s, state.mode);
 
 // ツールの判断と、自分の判断（買う／見送る）が同じかどうか
 const sameJudge = (tool, my) => (tool === "買い候補") === (my === "買う");
@@ -1295,6 +1227,83 @@ ${c.chosen ? `えらんだ候補：${c.chosen.label}／${fmtShares(c.shares)}株
 どの損切りの値段がよさそうか、理由といっしょに教えてください。株の初心者にも分かるようにお願いします。`);
         });
 
+        // ----- ツールの判断は当たってる？（毎週の判断の記録 docs/history/ を使う） -----
+        let snaps = [];        // 毎週の判断の記録（古い順）
+        let accWeeks = 4;        // 何週後でくらべるか（4 または 13）
+        const JUDGE_ORDER = ["買い候補", "押し目待ち", "様子見", "購入見送り"];
+        const DAY = 86400000;
+
+        const renderAccuracy = () => {
+            const area = document.getElementById("accuracy");
+            document.querySelectorAll("[data-acc]").forEach((b) => b.setAttribute("aria-pressed", Number(b.dataset.acc) === accWeeks));
+            if (!snaps.length) {
+                area.innerHTML = `<p class="p-money__note">毎週土曜日の判断が、ここにたまっていきます。最初の記録は次の土曜日です。</p>`;
+                return;
+            }
+            // くらべる相手：判断した日から「○週後」以降で、いちばん近い記録
+            const rows = {};
+            JUDGE_ORDER.forEach((j) => { rows[j] = { n: 0, ret: 0, ex: 0, win: 0 }; });
+            let pairs = 0;
+            snaps.forEach((snap) => {
+                const t0 = new Date(snap.date).getTime();
+                const later = snaps.find((x) => new Date(x.date).getTime() >= t0 + (accWeeks * 7 - 1) * DAY);
+                if (!later) return;
+                pairs++;
+                snap.stocks.forEach((st) => {
+                    const after = later.stocks.find((x) => x.code === st.code);
+                    const j = st[state.mode] && st[state.mode].judge;
+                    if (!after || !rows[j]) return;
+                    // 日本株は日経平均、米国株はS&P500とくらべる
+                    const idx = st.code.endsWith(".T") ? "日経平均" : "S&P500";
+                    const ret = (after.close / st.close - 1) * 100;
+                    const idxRet = (later.market[idx] / snap.market[idx] - 1) * 100;
+                    const r = rows[j];
+                    r.n++;
+                    r.ret += ret;
+                    r.ex += ret - idxRet;
+                    if (ret - idxRet > 0) r.win++;
+                });
+            });
+            const first = new Date(new Date(snaps[0].date).getTime() + accWeeks * 7 * DAY).toLocaleDateString("ja-JP");
+            if (!pairs) {
+                area.innerHTML = `<p class="p-money__note">判断の記録：${snaps.length}週分。${accWeeks}週後の結果が出るのは ${first} ごろからです。</p>`;
+                return;
+            }
+            const avg = (x, n) => (n ? signed(x / n, 1) + "%" : "-");
+            // 当たっていたら緑、外れていたらピンク
+            // （買い候補は指数より上がれば当たり、購入見送りは指数より下がれば当たり。ほかの2つは色をつけない）
+            const goodClass = (j, r) => {
+                if (!r.n || (j !== "買い候補" && j !== "購入見送り")) return "";
+                const good = j === "買い候補" ? r.ex > 0 : r.ex < 0;
+                return good ? "p-money__up" : "p-money__down";
+            };
+            area.innerHTML = `
+          <div class="p-acc__table">
+            <span class="p-acc__head">判断（${state.mode}）</span><span class="p-acc__head">回数</span><span class="p-acc__head">${accWeeks}週後</span><span class="p-acc__head">指数より</span>
+            ${JUDGE_ORDER.map((j) => {
+                const r = rows[j];
+                return `<span class="p-acc__judge p-acc__judge--${JUDGE_TYPE[j]}">${j}</span><span>${r.n}</span><span>${avg(r.ret, r.n)}</span><span class="${goodClass(j, r)}">${avg(r.ex, r.n)}</span>`;
+            }).join("")}
+          </div>
+          <p class="p-money__note">判断の記録：${snaps.length}週分（くらべられたのは ${pairs}週分）。「買い候補」が指数より上がり、「購入見送り」が指数より下がっていれば、判断が役に立っています。回数が少ないうちは、たまたまのことも多いので参考ていどに。</p>`;
+        };
+        document.getElementById("accTabs").addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-acc]");
+            if (!btn) return;
+            accWeeks = Number(btn.dataset.acc);
+            renderAccuracy();
+        });
+
+        // 記録を読みこむ（なくても、ほかの画面はふつうに動く）
+        fetch("history/index.json")
+            .then((res) => (res.ok ? res.json() : []))
+            .then((dates) => Promise.all(dates.map((d) => fetch(`history/${d}.json`).then((res) => res.json()))))
+            .then((list) => {
+                snaps = list.sort((a, b) => a.date.localeCompare(b.date));
+                renderAccuracy();
+            })
+            .catch(() => renderAccuracy());
+
         // ----- 全部まとめて描き直す -----
         const renderAll = () => {
             document.querySelectorAll(".c-switch__btn").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === state.mode));
@@ -1306,6 +1315,7 @@ ${c.chosen ? `えらんだ候補：${c.chosen.label}／${fmtShares(c.shares)}株
             renderCheck();
             renderRecords();
             renderSave();
+            renderAccuracy();
             // 売る記録のフォームは、開いて入力している途中なら書きかえない
             if (!document.getElementById("sellFormWrap").open) fillSellForm(sellForm.elements.code.value);
         };

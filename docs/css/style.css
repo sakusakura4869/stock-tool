@@ -1115,6 +1115,34 @@ a {
   color: #A9A9D6;
 }
 
+.p-acc__table {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px 64px 64px;
+  gap: 6px 8px;
+  padding: 10px 12px;
+  border: 2px solid #3D3D7A;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.p-acc__table > span:not(:nth-child(4n+1)) {
+  text-align: right;
+}
+.p-acc__head {
+  color: #A9A9D6;
+}
+.p-acc__judge--up {
+  color: #4EF3C9;
+}
+.p-acc__judge--info {
+  color: #B8A9FF;
+}
+.p-acc__judge--neutral {
+  color: #8E8EB8;
+}
+.p-acc__judge--down {
+  color: #FF2E88;
+}
+
 .p-stocks__head {
   display: flex;
   flex-wrap: wrap;

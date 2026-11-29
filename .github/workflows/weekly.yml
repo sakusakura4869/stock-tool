@@ -35,10 +35,16 @@ jobs:
       # ④ レポートを作る（docs/data.json ができる）
       - run: python report.py
 
-      # ⑤ data.json が変わっていたら、コミットして保存する
+      # ⑤ その週の「ツールの判断」を記録する（docs/history/日付.json）
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node scripts/save_history.js
+
+      # ⑥ data.json と判断の記録が変わっていたら、コミットして保存する
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add docs/data.json
+          git add docs
           git diff --cached --quiet || git commit -m "週次レポートを更新（$(date +%Y-%m-%d)）"
           git push

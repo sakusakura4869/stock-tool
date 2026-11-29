@@ -1,0 +1,30 @@
+@use "../../foundation/variables" as *;
+
+// ツールの判断は当たってる？（表）
+.p-acc {
+  &__table {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 40px 64px 64px;
+    gap: 6px 8px;
+    padding: 10px 12px;
+    border: 2px solid $color-border;
+    border-radius: 6px;
+    font-size: 12px;
+
+    // 数字の列は右にそろえる
+    > span:not(:nth-child(4n + 1)) {
+      text-align: right;
+    }
+  }
+
+  &__head {
+    color: $color-text-sub;
+  }
+
+  &__judge {
+    &--up { color: $color-green; }
+    &--info { color: $color-purple; }
+    &--neutral { color: $color-gray; }
+    &--down { color: $color-pink; }
+  }
+}
