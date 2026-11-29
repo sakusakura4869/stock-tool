@@ -216,3 +216,36 @@
     gap: 8px;
   }
 }
+
+// 短期／長期のえらびかた
+.p-holdings__term {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+
+  legend {
+    width: 100%;
+    margin-bottom: 4px;
+    padding: 0;
+    font-size: 12px;
+    color: $color-text-sub;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+  }
+
+  input {
+    width: 20px;
+    height: 20px;
+    accent-color: $color-green;
+  }
+}

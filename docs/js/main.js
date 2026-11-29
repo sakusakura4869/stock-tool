@@ -23,7 +23,8 @@ const GLOSSARY = [
 ];
 
 // ===== チェックリストの項目 =====
-const CHECKS = ["市場の空気を見た", "銘柄を見た", "注意サインを確認した", "保有を確認した", "AIに相談した"];
+// 毎週土曜の30分の流れ：市場 → 銘柄 → 売買の判断 → 保有 → 記録・ふりかえり
+const CHECKS = ["市場の空気を見た", "監視銘柄を見た", "売買を決めた（見送りもOK）", "もっている株を確認した", "記録・ふりかえりをした"];
 
 // ===== 株の言葉の「かんたんな意味」 =====
 // 文章の中にこの言葉が出てきたら、うしろに（意味）を付ける
@@ -102,22 +103,55 @@ function save(key, value) {
     }
 }
 
-// 前の形（1銘柄＝1回の購入）で保存されたデータを、新しい形（購入履歴つき）に直す
+// 前の形で保存されたデータを、今の形に直す
+// ・1銘柄＝1回の購入 → 購入履歴（lots）つき
+// ・短期／長期（term）、持つ理由（reason）、見直し日（review）がなければ足す
 function migrate(list) {
-    return list.map((h) => (h.lots ? h : {
-        code: h.code,
-        stop: h.stop,
-        take: h.take,
-        lots: [{ shares: h.shares, cost: h.cost, date: h.date || "" }],
-    }));
+    return list.map((h) => {
+        const x = h.lots ? h : {
+            code: h.code,
+            stop: h.stop,
+            take: h.take,
+            lots: [{ shares: h.shares, cost: h.cost, date: h.date || "" }],
+        };
+        return { term: "短期", reason: "", review: "", ...x };
+    });
+}
+
+// ===== 練習／本番 =====
+// 保有とおかねの設定は、練習と本番で別々に保存する（holdings-練習 / holdings-本番 など）
+const PLAYS = ["練習", "本番"];
+const MONEY_DEFAULT = {
+    budget: 50000,  // 予算（円）
+    risk: 2,        // 1回の許容損失（短期枠の何%か）
+    totalRisk: 6,   // 合計リスクの上限（短期枠の何%か）
+    stop: 8,        // 損切りの基本（-何%か）
+    cost: 0.5,      // コスト見込み（片道 何%か）
+    rest: 3,        // 何回連続で損切りしたら休むか
+};
+
+// 前の形（"holdings" 1つだけ）で保存されていたら、練習のほうに移す
+if (load("holdings-練習", null) === null && load("holdings", null)) {
+    save("holdings-練習", load("holdings", []));
 }
 
 // ===== 今の状態 =====
 const state = {
-    mode: load("mode", "順張り"),       // 順張り / 逆張り
-    filter: "all",                      // 絞り込みタブ
-    holdings: migrate(load("holdings", [])), // 保有：{ code, stop, take, lots: [{ shares, cost, date }] }
+    mode: load("mode", "順張り"),   // 順張り / 逆張り
+    filter: "all",                  // 絞り込みタブ
+    play: PLAYS.includes(load("play", "練習")) ? load("play", "練習") : "練習", // 練習 / 本番
+    holdings: [],                   // 保有：{ code, term, stop, take, reason, review, lots: [{ shares, cost, date }] }
+    money: {},                      // おかねの設定（MONEY_DEFAULT と同じ形）
 };
+
+// 今の「練習／本番」の保有とおかねの設定を読み込む
+function loadPlay() {
+    state.holdings = migrate(load(`holdings-${state.play}`, []));
+    state.money = { ...MONEY_DEFAULT, ...load(`money-${state.play}`, {}) };
+}
+const saveHoldings = () => save(`holdings-${state.play}`, state.holdings);
+const saveMoney = () => save(`money-${state.play}`, state.money);
+loadPlay();
 
 // ===== 役割ごとのラベルの色 =====
 const ROLE_TYPE = { "長期候補": "info", "短期候補": "up", "監視": "neutral" };
@@ -133,6 +167,11 @@ const fmtShares = (n) => Number(n).toLocaleString(undefined, { maximumFractionDi
 const unit = (s) => (s["コード"] ? (s["コード"].endsWith(".T") ? "円" : "ドル") : "");
 const isYen = (s) => unit(s) !== "ドル";
 const money = (s, n) => `${fmt(n, isYen(s) ? 0 : 2)}${unit(s)}`;
+const yen = (n) => `${fmt(n)}円`;
+
+// ドルを円に直す（ドル円の値は、データを読んだあとに入れる）
+let USDJPY = 150;
+const toYen = (s, n) => (isYen(s) ? n : n * USDJPY);
 
 // +12% / -3% のように符号付きで表示
 const signed = (n, digits = 0) => `${n > 0 ? "+" : ""}${fmt(n, digits)}`;
@@ -237,6 +276,18 @@ function holdingInfo(s) {
     if (!found || !found.lots.length) return null;
     const h = { ...found, ...totals(found) }; // h.shares＝合計株数、h.cost＝平均取得単価
     const close = s["Close"];
+    // 長期保有は、損切り・利確のラインを使わない
+    if (h.term === "長期") {
+        return {
+            h,
+            plRate: (close / h.cost - 1) * 100,
+            plAmount: (close - h.cost) * h.shares,
+            stopPrice: null,
+            takePrice: null,
+            stopLeft: Infinity,
+            takeLeft: Infinity,
+        };
+    }
     const stopPrice = h.cost * (1 - h.stop / 100);
     const takePrice = h.cost * (1 + h.take / 100);
     return {
@@ -252,10 +303,62 @@ function holdingInfo(s) {
 
 // 保有の状態をひとことで
 function holdingStatus(info) {
+    if (info.h.term === "長期") return { type: "neutral", text: `長期保有｜次の見直し：${info.h.review || "まだ決めていません"}` };
     if (info.stopLeft <= 0) return { type: "down", text: "損切りラインを下回っています" };
     if (info.takeLeft <= 0) return { type: "up", text: "利確ラインに届いています" };
     if (info.stopLeft <= 3) return { type: "down", text: `損切りラインまであと${fmt(info.stopLeft, 1)}%` };
     return { type: "neutral", text: `損切りラインまであと${fmt(info.stopLeft, 1)}%｜利確ラインまであと${fmt(info.takeLeft, 1)}%` };
+}
+
+// ===== おかねの計算 =====
+// 長期枠＝長期の株に使ったお金、短期枠＝予算から長期枠をのぞいたお金
+// 1回の許容損失と合計リスクの上限は、どちらも「短期枠」をもとに計算する
+function moneyInfo(stocks) {
+    const m = state.money;
+    const rows = state.holdings
+        .map((h) => ({ h: { ...h, ...totals(h) }, s: stocks.find((s) => s["コード"] === h.code) }))
+        .filter((x) => x.s && x.h.shares > 0);
+    const invested = (x) => toYen(x.s, x.h.shares * x.h.cost);
+
+    const longs = rows.filter((x) => x.h.term === "長期");
+    const shorts = rows.filter((x) => x.h.term !== "長期");
+    const longFrame = longs.reduce((sum, x) => sum + invested(x), 0);
+    const shortFrame = Math.max(m.budget - longFrame, 0);
+    const shortUsed = shorts.reduce((sum, x) => sum + invested(x), 0);
+
+    // 短期の株を、ぜんぶ損切りしたときの損失（買う・売るのコスト込み）
+    // 1株あたり：（取得単価 − 損切りの値段）＋ 買うときのコスト ＋ 売るときのコスト
+    const risks = shorts.map((x) => {
+        const stopPrice = x.h.cost * (1 - x.h.stop / 100);
+        const perShare = x.h.cost - stopPrice + (x.h.cost + stopPrice) * (m.cost / 100);
+        return {
+            name: x.s["銘柄"],
+            sector: x.s["分野"],
+            shares: x.h.shares,
+            stopText: money(x.s, stopPrice),
+            loss: toYen(x.s, perShare * x.h.shares),
+            amount: invested(x),
+        };
+    });
+    const riskNow = risks.reduce((sum, r) => sum + r.loss, 0);
+
+    // いちばん多い分野と、その割合（短期の保有の中で）
+    const bySector = {};
+    risks.forEach((r) => { bySector[r.sector] = (bySector[r.sector] || 0) + r.amount; });
+    const top = Object.entries(bySector).sort((a, b) => b[1] - a[1])[0];
+
+    return {
+        longs,
+        longFrame,
+        shortFrame,
+        shortUsed,
+        cash: shortFrame - shortUsed,
+        riskOne: shortFrame * m.risk / 100,
+        riskLimit: shortFrame * m.totalRisk / 100,
+        risks,
+        riskNow,
+        topSector: top && shortUsed ? { name: top[0], pct: (top[1] / shortUsed) * 100 } : null,
+    };
 }
 
 // ===== 銘柄を分野ごとにまとめる =====
@@ -360,8 +463,19 @@ function holdingLine(s) {
     const info = holdingInfo(s);
     if (!info) return "";
     const { h } = info;
-    return `・${s["銘柄"]}：${fmtShares(h.shares)}株、平均取得単価 ${money(s, h.cost)}（${h.lots.length}回に分けて購入）、損益 ${signed(info.plRate, 1)}%（${signed(info.plAmount, isYen(s) ? 0 : 2)}${unit(s)}）、損切りライン ${money(s, info.stopPrice)}（-${h.stop}%）、利確ライン ${money(s, info.takePrice)}（+${h.take}%）`;
+    if (h.term === "長期") {
+        return `・${s["銘柄"]}【長期保有】：${fmtShares(h.shares)}株、平均取得単価 ${money(s, h.cost)}、損益 ${signed(info.plRate, 1)}%、持つ理由「${h.reason || "未記入"}」、次の見直し ${h.review || "未定"}`;
+    }
+    return `・${s["銘柄"]}【短期】：${fmtShares(h.shares)}株、平均取得単価 ${money(s, h.cost)}（${h.lots.length}回に分けて購入）、損益 ${signed(info.plRate, 1)}%（${signed(info.plAmount, isYen(s) ? 0 : 2)}${unit(s)}）、損切りライン ${money(s, info.stopPrice)}（-${h.stop}%）、利確ライン ${money(s, info.takePrice)}（+${h.take}%）`;
 }
+// おかねのようす（AIに相談するときに入れる）
+function moneyLine(data) {
+    const mi = moneyInfo(data.stocks);
+    const m = state.money;
+    return `【おかね（${state.play}）】予算 ${yen(m.budget)}｜長期枠 ${yen(mi.longFrame)}｜短期枠 ${yen(mi.shortFrame)}
+1回の許容損失：短期枠の${m.risk}%＝${yen(mi.riskOne)}｜合計リスク：今 ${yen(mi.riskNow)} / 上限 ${yen(mi.riskLimit)}（短期枠の${m.totalRisk}%）｜損切りの基本 -${m.stop}%｜コスト見込み 片道${m.cost}%`;
+}
+
 function promptAll(data) {
     const holdings = data.stocks.map(holdingLine).filter(Boolean);
     return `私が作った投資判断補助ツールの、今週（${data.updated}）の結果です。今は「${state.mode}」の目線で見ています。
@@ -372,7 +486,9 @@ ${marketLines(data)}
 【銘柄】
 ${data.stocks.map(stockLine).join("\n")}
 
-【私の保有】
+${moneyLine(data)}
+
+【私の保有（${state.play}）】
 ${holdings.length ? holdings.join("\n") : "なし"}
 
 【ツールのコメント】
@@ -388,7 +504,9 @@ function promptStock(data, s) {
 
 【銘柄】
 ${stockLine(s)}
-${holding ? `\n【私の保有】\n${holding}\n` : "\n【私の保有】この銘柄は持っていません\n"}
+
+${moneyLine(data)}
+${holding ? `\n【私の保有（${state.play}）】\n${holding}\n` : `\n【私の保有（${state.play}）】この銘柄は持っていません\n`}
 この銘柄について、今の状況をどう分析しますか？株の初心者にも分かるように教えてください。`;
 }
 
@@ -397,9 +515,10 @@ function pageReports(data) {
     const list = [];
 
     // 保有チェック係
-    const held = data.stocks.map((s) => ({ s, info: holdingInfo(s) })).filter((x) => x.info);
+    // （長期保有は損切りラインを使わないので、短期だけを見る）
+    const held = data.stocks.map((s) => ({ s, info: holdingInfo(s) })).filter((x) => x.info && x.info.h.term !== "長期");
     if (!held.length) {
-        list.push({ "係": "保有チェック係", "表情": "ふつう", "文": "保有を入力すると、損切りラインまでの距離をお知らせします。" });
+        list.push({ "係": "保有チェック係", "表情": "ふつう", "文": `短期の保有（${state.play}）を入力すると、損切りラインまでの距離をお知らせします。` });
     } else {
         const under = held.filter((x) => x.info.stopLeft <= 0).map((x) => x.s["銘柄"]);
         const near = held.filter((x) => x.info.stopLeft > 0 && x.info.stopLeft <= 3).map((x) => x.s["銘柄"]);
@@ -432,6 +551,7 @@ fetch("data.json")
         const m = Object.fromEntries(data.market.map((x) => [x["指標"], x]));
         CTX.market = m;
         CTX.weather = weather;
+        if (m["ドル円"]) USDJPY = m["ドル円"]["Close"];
 
         // ----- 毎回変わらない部分 -----
         document.getElementById("headerDachs").innerHTML = dachsSVG("にっこり", true);
@@ -439,6 +559,7 @@ fetch("data.json")
         document.getElementById("week").textContent = `WEEK ${weekNumber(data.updated)}`;
         document.getElementById("dialogFace").innerHTML = dachsSVG(WEATHER[weather].mood, true);
         document.getElementById("powerFace").innerHTML = dachsSVG("ふつう", true);
+        document.getElementById("itemsFace").innerHTML = dachsSVG("にっこり", true);
         document.getElementById("bubble").innerHTML = addGloss(makeBubble(weather, sectors));
 
         // 見出しの左に、ドット絵アイコンをつける
@@ -459,7 +580,6 @@ fetch("data.json")
           <span class="p-weather__state p-weather__state--${st.type}">${st.text}</span>
         </li>`;
             }).join("");
-        document.getElementById("holdingLead").innerHTML = addGloss("損益と、損切りライン・利確ラインまでの距離を計算します。入力した内容は、このブラウザの中だけに保存されます。");
 
         // ----- ステータス -----
         const renderStatus = () => {
@@ -585,22 +705,97 @@ fetch("data.json")
                 return `
           <li class="p-holdings__item p-holdings__item--${status.type}">
             <div class="p-holdings__top">
-              <p class="p-holdings__name">${s["銘柄"]}</p>
+              <p class="p-holdings__name">${s["銘柄"]} <span class="c-badge c-badge--${h.term === "長期" ? "info" : "up"}">${h.term}</span></p>
               <p class="p-holdings__pl p-holdings__pl--${info.plRate >= 0 ? "up" : "down"}">${signed(info.plRate, 1)}%</p>
             </div>
             <p class="p-holdings__detail">${fmtShares(h.shares)}株｜平均取得単価 ${money(s, h.cost)} → 今 ${money(s, s["Close"])}｜損益 ${signed(info.plAmount, isYen(s) ? 0 : 2)}${unit(s)}</p>
-            <p class="p-holdings__detail">損切りライン ${money(s, info.stopPrice)}（-${h.stop}%）｜利確ライン ${money(s, info.takePrice)}（+${h.take}%）</p>
+            ${h.term === "長期"
+                ? `<p class="p-holdings__detail">持つ理由：${h.reason || "（まだ書いていません）"}</p>`
+                : `<p class="p-holdings__detail">損切りライン ${money(s, info.stopPrice)}（-${h.stop}%）｜利確ライン ${money(s, info.takePrice)}（+${h.take}%）</p>`}
             <p class="p-holdings__status">${decorate(status.text)}</p>
             <details class="p-holdings__lots">
               <summary>購入履歴（${h.lots.length}回）</summary>
               <ul>${lots}</ul>
             </details>
             <div class="p-holdings__actions">
-              <button class="p-holdings__link" type="button" data-edit="${h.code}">買い増し・損切り％を変更</button>
+              <button class="p-holdings__link" type="button" data-edit="${h.code}">${h.term === "長期" ? "買い増し・理由を変更" : "買い増し・損切り％を変更"}</button>
               <button class="p-holdings__link" type="button" data-delete="${h.code}">この銘柄を全部削除</button>
             </div>
           </li>`;
-            }).join("") : `<li class="p-holdings__empty">まだ保有は入力されていません</li>`;
+            }).join("") : `<li class="p-holdings__empty">まだ保有（${state.play}）は入力されていません</li>`;
+            document.getElementById("holdingLead").innerHTML = addGloss(`今は「${state.play}」の保有です。損益と、損切りライン・利確ラインまでの距離を計算します。入力した内容は、このブラウザの中だけに保存されます。`);
+        };
+
+        // ----- おかね・ごうけいリスク -----
+        const renderMoney = () => {
+            const m = state.money;
+            const mi = moneyInfo(data.stocks);
+            const longPct = m.budget ? Math.min((mi.longFrame / m.budget) * 100, 100) : 0;
+
+            // 練習／本番のボタンと、ヘッダーのチップ
+            document.querySelectorAll(".p-money__play-btn").forEach((b) => b.setAttribute("aria-pressed", b.dataset.play === state.play));
+            document.getElementById("playChip").textContent = state.play === "練習" ? "れんしゅう中" : "本番";
+            document.getElementById("playChip").className = `c-badge ${state.play === "練習" ? "c-badge--held" : "c-badge--down"}`;
+
+            // ダックスのひとこと
+            document.getElementById("itemsBubble").innerHTML = (state.play === "練習"
+                ? "今は「れんしゅう」だよ。ここで買ったことにした株は、本番のお金とは別に記録するね。"
+                : "今は「本番」だよ。実際に買った株を入れてね。")
+                + `予算のうち、長期の株をのぞいた「短期枠」で、${m.risk}%ルールと合計リスクを計算しているよ。`;
+
+            const longNames = mi.longs.map((x) => `${x.s["銘柄"]} ${fmtShares(x.h.shares)}株`).join("・");
+            const tile = (label, value, note, color = "") => `
+          <div class="p-money__tile">
+            <p class="p-money__label">${label}</p>
+            <p class="p-money__value${color ? ` p-money__value--${color}` : ""}">${value}</p>
+            ${note ? `<p class="p-money__note">${note}</p>` : ""}
+          </div>`;
+
+            document.getElementById("moneyBox").innerHTML = `
+          <div class="p-money__frame">
+            <div class="p-money__row"><span>予算（${state.play}）</span><span class="p-money__gold">${yen(m.budget)}</span></div>
+            <div class="p-money__bar" aria-hidden="true">
+              <div class="p-money__bar-long" style="width:${longPct}%"></div>
+              <div class="p-money__bar-short"></div>
+            </div>
+            <div class="p-money__row p-money__row--small">
+              <span class="p-money__long">■ 長期枠 ${yen(mi.longFrame)}</span>
+              <span class="p-money__short">■ 短期枠 ${yen(mi.shortFrame)}</span>
+            </div>
+            <p class="p-money__note">${longNames ? `長期枠：${longNames}（損切りルールの対象外）` : "長期で持つ株はまだありません（全部が短期枠）"}</p>
+            ${mi.longFrame > m.budget ? `<p class="p-money__warn">長期の株が予算をこえています</p>` : ""}
+          </div>
+          <div class="p-money__grid">
+            <div class="p-money__tile">
+              <p class="p-money__label">1回の許容損失</p>
+              <p class="p-money__value p-money__value--down">${yen(mi.riskOne)}</p>
+              <p class="p-money__note">短期枠の${m.risk}%（3%は例外）</p>
+              <div class="p-money__chips" role="group" aria-label="許容損失の％">
+                ${[1, 2, 3].map((p) => `<button class="p-money__chip" type="button" data-risk="${p}" aria-pressed="${m.risk === p}">${p}%</button>`).join("")}
+              </div>
+              ${m.risk === 3 ? `<p class="p-money__warn">3%は例外。使う理由を記録しておこう</p>` : ""}
+            </div>
+            ${tile("合計リスクの上限", yen(mi.riskLimit), `短期枠の${m.totalRisk}%`, "down")}
+            ${tile("損切りの基本", `-${m.stop}%`, "銘柄ごとに変更OK")}
+            ${tile("連続損切りで休む", `${m.rest}回`, "記録をつけると数えます")}
+          </div>
+          <div class="p-money__row p-money__row--box"><span>コスト見込み（手数料・スプレッドなど）</span><span>片道 ${m.cost}%</span></div>
+          <div class="p-money__row p-money__row--box"><span>短期枠の残り（まだ使っていないお金）</span><span>${yen(mi.cash)}</span></div>`;
+
+            // ごうけいリスク
+            const riskPct = mi.riskLimit ? Math.min((mi.riskNow / mi.riskLimit) * 100, 100) : 0;
+            const over = mi.riskNow > mi.riskLimit;
+            document.getElementById("riskBox").innerHTML = `
+          <p class="c-card__lead">短期で持っている株を、ぜんぶ損切りしたときの損失（コスト込み）</p>
+          <div class="p-money__meter">
+            <div class="p-money__bar"><div class="p-money__bar-fill${over ? " is-over" : ""}" style="width:${riskPct}%"></div></div>
+            <span>${yen(mi.riskNow)} / ${yen(mi.riskLimit)}</span>
+          </div>
+          ${mi.risks.length ? `<ul class="p-money__list">${mi.risks.map((r) => `
+            <li class="p-money__row p-money__row--small"><span>${r.name} ${fmtShares(r.shares)}株（損切り ${r.stopText}）</span><span class="p-money__down">-${yen(r.loss)}</span></li>`).join("")}
+          </ul>` : `<p class="p-money__note">短期で持っている株はまだありません</p>`}
+          ${over ? `<p class="p-money__warn p-money__warn--down">合計リスクが上限をこえています。新しく買うのはやめておこう</p>` : ""}
+          ${mi.topSector && mi.topSector.pct >= 60 ? `<p class="p-money__warn">注意：短期の保有が「${mi.topSector.name}」に集中しています（${fmt(mi.topSector.pct)}%）</p>` : ""}`;
         };
 
         // ----- 全部まとめて描き直す -----
@@ -610,6 +805,7 @@ fetch("data.json")
             renderReports();
             renderStocks();
             renderHoldings();
+            renderMoney();
         };
 
         // ----- 保有フォームの準備 -----
@@ -624,41 +820,62 @@ fetch("data.json")
         form.elements.code.addEventListener("change", updateUnit);
         updateUnit();
 
+        // 短期／長期で、出す入力欄を切り替える
+        const updateTerm = () => {
+            const isLong = form.elements.term.value === "長期";
+            form.querySelectorAll(".js-short").forEach((el) => { el.hidden = isLong; });
+            form.querySelectorAll(".js-long").forEach((el) => { el.hidden = !isLong; });
+        };
+        form.addEventListener("change", (e) => { if (e.target.name === "term") updateTerm(); });
+
+        // フォームを空にして、損切りの初期値をおかねの設定に合わせる
+        const resetForm = () => {
+            form.reset();
+            form.elements.stop.value = state.money.stop;
+            updateUnit();
+            updateTerm();
+        };
+        resetForm();
+
         form.addEventListener("submit", (e) => {
             e.preventDefault();
             const code = form.elements.code.value;
+            const term = form.elements.term.value;
             const shares = Number(form.elements.shares.value);
             const cost = Number(form.elements.cost.value);
             const stop = Number(form.elements.stop.value);
             const take = Number(form.elements.take.value);
+            const reason = form.elements.reason.value.trim();
+            const review = form.elements.review.value;
             const date = form.elements.date.value;
             const existing = state.holdings.find((h) => h.code === code);
             const noLot = !form.elements.shares.value && !form.elements.cost.value;
 
-            if (!(stop > 0 && take > 0)) {
+            // 短期は、損切り・利確の％が必要
+            if (term === "短期" && !(stop > 0 && take > 0)) {
                 showToast("損切り・利確は0より大きい数字で入れてね");
                 return;
             }
+            // 短期／長期・損切り・理由などの設定（購入履歴とは別）
+            const settings = term === "長期" ? { term, reason, review } : { term, stop, take };
+
             if (noLot && existing) {
-                // 株数・取得単価が空なら、損切り・利確の％だけ変更
-                existing.stop = stop;
-                existing.take = take;
+                // 株数・取得単価が空なら、設定だけ変更
+                Object.assign(existing, settings);
             } else if (shares > 0 && cost > 0) {
                 if (existing) {
                     // 同じ銘柄があれば「買い増し」として追加
                     existing.lots.push({ shares, cost, date });
-                    existing.stop = stop;
-                    existing.take = take;
+                    Object.assign(existing, settings);
                 } else {
-                    state.holdings.push({ code, stop, take, lots: [{ shares, cost, date }] });
+                    state.holdings.push({ code, stop: state.money.stop, take: 20, reason: "", review: "", ...settings, lots: [{ shares, cost, date }] });
                 }
             } else {
                 showToast("株数と取得単価は0より大きい数字で入れてね");
                 return;
             }
-            save("holdings", state.holdings);
-            form.reset();
-            updateUnit();
+            saveHoldings();
+            resetForm();
             document.getElementById("holdingFormWrap").open = false;
             showToast(existing && !noLot ? "買い増しとして追加しました" : "保存しました");
             renderAll();
@@ -678,35 +895,44 @@ fetch("data.json")
                 state.holdings = state.holdings.filter((x) => x.lots.length);
             } else if (edit) {
                 const h = state.holdings.find((x) => x.code === edit.dataset.edit);
-                form.reset();
+                resetForm();
                 form.elements.code.value = h.code;
-                form.elements.stop.value = h.stop;
-                form.elements.take.value = h.take;
+                form.elements.term.value = h.term;
+                form.elements.stop.value = h.stop ?? state.money.stop;
+                form.elements.take.value = h.take ?? 20;
+                form.elements.reason.value = h.reason || "";
+                form.elements.review.value = h.review || "";
                 updateUnit();
+                updateTerm();
                 document.getElementById("holdingFormWrap").open = true;
                 form.elements.shares.focus();
                 return;
             } else {
                 return;
             }
-            save("holdings", state.holdings);
+            saveHoldings();
             showToast("削除しました");
             renderAll();
         });
 
         // PC⇔スマホでデータを移す
         const transfer = document.getElementById("transferText");
+        // 今の「練習／本番」の保有と、おかねの設定をまとめて書き出す
         document.getElementById("exportBtn").addEventListener("click", () => {
-            transfer.value = JSON.stringify(state.holdings);
-            copyText(transfer.value, "保有データをコピーしました。もう一方の端末の「読み込み」に貼り付けてね");
+            transfer.value = JSON.stringify({ play: state.play, holdings: state.holdings, money: state.money });
+            copyText(transfer.value, `「${state.play}」のデータをコピーしました。もう一方の端末で同じ「${state.play}」にして読み込んでね`);
         });
         document.getElementById("importBtn").addEventListener("click", () => {
             try {
-                const list = JSON.parse(transfer.value);
+                const v = JSON.parse(transfer.value);
+                // 前の形（保有のリストだけ）も読めるようにする
+                const list = Array.isArray(v) ? v : v.holdings;
                 if (!Array.isArray(list)) throw new Error();
                 state.holdings = migrate(list);
-                save("holdings", state.holdings);
-                showToast("読み込みました");
+                if (!Array.isArray(v) && v.money) state.money = { ...MONEY_DEFAULT, ...v.money };
+                saveHoldings();
+                saveMoney();
+                showToast(`「${state.play}」に読み込みました`);
                 renderAll();
             } catch (err) {
                 showToast("読み込めませんでした。書き出したデータをそのまま貼り付けてね");
@@ -730,6 +956,51 @@ fetch("data.json")
             checked = checked.includes(i) ? checked.filter((x) => x !== i) : [...checked, i];
             save(key, checked);
             renderChecks();
+        });
+
+        // ----- 練習／本番の切り替え -----
+        document.querySelector(".p-money__play").addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-play]");
+            if (!btn || btn.dataset.play === state.play) return;
+            state.play = btn.dataset.play;
+            save("play", state.play);
+            loadPlay();
+            resetForm();
+            fillMoneyForm();
+            showToast(`「${state.play}」に切り替えました`);
+            renderAll();
+        });
+
+        // ----- 許容損失の％（1%／2%／3%） -----
+        document.getElementById("moneyBox").addEventListener("click", (e) => {
+            const chip = e.target.closest("[data-risk]");
+            if (!chip) return;
+            state.money.risk = Number(chip.dataset.risk);
+            saveMoney();
+            renderAll();
+        });
+
+        // ----- おかねの設定フォーム -----
+        const moneyForm = document.getElementById("moneyForm");
+        const MONEY_FIELDS = ["budget", "totalRisk", "stop", "cost", "rest"];
+        const fillMoneyForm = () => MONEY_FIELDS.forEach((k) => { moneyForm.elements[k].value = state.money[k]; });
+        fillMoneyForm();
+        moneyForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const next = {};
+            for (const k of MONEY_FIELDS) {
+                const v = Number(moneyForm.elements[k].value);
+                if (!(v >= 0) || moneyForm.elements[k].value === "") {
+                    showToast("数字を入れてね");
+                    return;
+                }
+                next[k] = v;
+            }
+            Object.assign(state.money, next);
+            saveMoney();
+            document.getElementById("moneyFormWrap").open = false;
+            showToast("おかねの設定を保存しました");
+            renderAll();
         });
 
         // ----- モード切り替え -----
