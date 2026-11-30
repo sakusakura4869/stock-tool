@@ -5,10 +5,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ダックス勇者の投資クエスト</title>
+    <!-- ページの版（直したら日付を変える。下の css/js の ?v= もそろえる） -->
+    <meta name="app-version" content="2026-11-30">
+    <!-- ホーム画面に置いたとき、アプリっぽく表示する -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="ダックス勇者">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=2026-11-30">
 </head>
 
 <body>
@@ -30,10 +35,19 @@
                         <button class="c-switch__btn" type="button" data-mode="逆張り" aria-pressed="false">逆張り</button>
                     </div>
                     <button class="c-button c-button--primary js-ai-all" type="button">全体をAIに相談</button>
+                    <button class="c-button" type="button" id="reloadBtn" aria-label="ページを最新にする">↻ 最新にする</button>
                 </div>
             </div>
         </div>
     </header>
+
+    <!-- 新しい版があるときのお知らせ -->
+    <div class="l-container" id="updateBar" hidden>
+        <div class="c-dialog p-update">
+            <p class="p-update__text">ページが新しくなっています！</p>
+            <button class="c-button c-button--primary" type="button" id="updateBtn">最新にする</button>
+        </div>
+    </div>
 
     <main class="l-container l-main">
         <!-- ===================================== -->
@@ -56,13 +70,20 @@
                         <li>記録をつけて、ふりかえる（下の「今週のチェックリスト」を押しながら進めよう）</li>
                     </ol>
 
+                    <h3 class="p-guide__title">1週間の流れ</h3>
+                    <ul class="p-guide__list p-guide__list--dot">
+                        <li><b>毎日</b>：のぞくだけ。もっている株が損切りラインを割っていないかを確認（割ったら、ルールどおり売る）</li>
+                        <li><b>土曜日（または日曜日）</b>：買う・見送るを決める（1週間分のデータがそろっていて、値段も動かないので落ち着いて考えられる）</li>
+                        <li><b>月曜日</b>：買った株を記録する（本番でも、週末に入れた注文は月曜日の朝の値段で買われることが多いため）</li>
+                    </ul>
+
                     <h3 class="p-guide__title">買うとき・見送るとき</h3>
                     <ol class="p-guide__list">
-                        <li><b>もちもの</b>の「かう前にしらべる」で、銘柄と<b>その時の本当の値段</b>を入れる</li>
-                        <li>損切りの候補をえらぶ（ダックスのおすすめを参考に）</li>
-                        <li>理由を書いて、買うなら「もっている株に入れる」、買わないなら「今回は見送る」</li>
+                        <li><b>土曜日</b>：<b>もちもの</b>の「かう前にしらべる」で、損切りの候補をえらび、株数を決める（本番なら、ここで注文を入れる）</li>
+                        <li><b>土曜日</b>：見送るなら、理由を書いてその場で「今回は見送る」</li>
+                        <li><b>月曜日</b>：「買う予定の値段」を<b>月曜日の朝の値段（始値）</b>に直して、理由を書いて「もっている株に入れる」</li>
                     </ol>
-                    <p class="p-guide__note">土日は市場がお休みです。週末に決めたときは、月曜日に実際の値段を見てから入れると、本番に近い練習になります。</p>
+                    <p class="p-guide__note">月曜日に記録しわすれても大丈夫。あとから証券会社のアプリや株価サイトで、その日の「始値」を見て入れればOK。土曜日に決めた損切りの値段は、月曜日の値段が少しちがっても変えない。月曜日の朝に大きく値段がずれて、損切りまでの幅が近すぎ・広すぎになったら、その週は見送るのも立派な判断です。</p>
 
                     <h3 class="p-guide__title">売るとき</h3>
                     <ol class="p-guide__list">
@@ -83,6 +104,12 @@
                     <ul class="p-guide__list p-guide__list--dot">
                         <li><b>つよさ</b>で成績を見る（10回より少ないうちは、たまたまのことも多い）</li>
                         <li>「AIに相談」ボタンでコピーして、ClaudeやChatGPTに相談する</li>
+                    </ul>
+
+                    <h3 class="p-guide__title">スマホのホーム画面に置いたとき</h3>
+                    <ul class="p-guide__list p-guide__list--dot">
+                        <li>ページが新しくなると、上に「ページが新しくなっています！」が出るので「最新にする」を押す</li>
+                        <li>出ないときや、表示がおかしいときは、上の「↻ 最新にする」を押す</li>
                     </ul>
                 </div>
             </details>
@@ -477,9 +504,9 @@
 
     <div class="c-toast" id="toast" role="status" aria-live="polite"></div>
 
-    <script src="js/dachs.js"></script>
-    <script src="js/judge.js"></script>
-    <script src="js/main.js"></script>
+    <script src="js/dachs.js?v=2026-11-30"></script>
+    <script src="js/judge.js?v=2026-11-30"></script>
+    <script src="js/main.js?v=2026-11-30"></script>
 </body>
 
 </html>

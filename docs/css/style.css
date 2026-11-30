@@ -255,7 +255,6 @@ a {
   bottom: calc(76px + 24px);
   z-index: 20;
   transform: translateX(-50%);
-  width: -moz-max-content;
   width: max-content;
   max-width: calc(100% - 32px);
   padding: 10px 16px;
@@ -436,6 +435,17 @@ a {
   font-size: 12px;
   line-height: 1.6;
   color: #A9A9D6;
+}
+
+.p-update {
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  border-color: #FFD166;
+}
+.p-update__text {
+  font-size: 14px;
+  color: #FFD166;
 }
 
 .p-weather {
@@ -1424,4 +1434,4 @@ a {
   font-size: 12px;
   line-height: 1.7;
   color: #A9A9D6;
-}/*# sourceMappingURL=style.css.map */
+}

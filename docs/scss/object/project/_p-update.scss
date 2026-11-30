@@ -1,0 +1,14 @@
+@use "../../foundation/variables" as *;
+
+// 新しい版があるときのお知らせ
+.p-update {
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  border-color: $color-gold;
+
+  &__text {
+    font-size: 14px;
+    color: $color-gold;
+  }
+}

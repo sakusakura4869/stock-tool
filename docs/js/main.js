@@ -680,7 +680,25 @@ function pageReports(data) {
 }
 
 // ===== 画面を作る =====
-fetch("data.json")
+// ===== ページを最新にする =====
+// ホーム画面に置いたページは、古い内容を覚えたままになりやすい。
+// アドレスの最後に「?v=今の時刻」をつけて開き直すと、新しく読み込まれる
+const reloadFresh = () => location.replace(`${location.pathname}?v=${Date.now()}${location.hash}`);
+document.getElementById("reloadBtn").addEventListener("click", reloadFresh);
+document.getElementById("updateBtn").addEventListener("click", reloadFresh);
+
+// 公開されている index.html の版と、今開いている版をくらべる。ちがったらお知らせを出す
+const myVersion = document.querySelector('meta[name="app-version"]').content;
+fetch(`index.html?check=${Date.now()}`, { cache: "no-store" })
+    .then((res) => res.text())
+    .then((html) => {
+        const m = html.match(/name="app-version" content="([^"]+)"/);
+        if (m && m[1] !== myVersion) document.getElementById("updateBar").hidden = false;
+    })
+    .catch(() => {}); // 電波がないときなどは何もしない
+
+// データはいつも新しいものを読む（覚えている古いものを使わない）
+fetch("data.json", { cache: "no-store" })
     .then((res) => res.json())
     .then((data) => {
         const weather = data.weather;
@@ -1344,7 +1362,7 @@ ${c.chosen ? `えらんだ候補：${c.chosen.label}／${fmtShares(c.shares)}株
         });
 
         // 記録を読みこむ（なくても、ほかの画面はふつうに動く）
-        fetch("history/index.json")
+        fetch("history/index.json", { cache: "no-store" })
             .then((res) => (res.ok ? res.json() : []))
             .then((dates) => Promise.all(dates.map((d) => fetch(`history/${d}.json`).then((res) => res.json()))))
             .then((list) => {
