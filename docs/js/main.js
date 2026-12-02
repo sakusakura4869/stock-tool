@@ -828,7 +828,8 @@ fetch("data.json", { cache: "no-store" })
             <div class="p-stocks__top">
               <div>
                 <h3 class="p-stocks__name">${s["銘柄"]}${s["役割"] ? `<span class="c-badge c-badge--${ROLE_TYPE[s["役割"]] || "neutral"}">${s["役割"]}</span>` : ""}</h3>
-                <p class="p-stocks__meta">${s["分野"]}｜終値 ${money(s, s["Close"])}</p>
+                <p class="p-stocks__meta">${s["分野"]}｜週の終値 ${money(s, s["Close"])}</p>
+                ${dailyOf(s) ? `<p class="p-stocks__meta">${shortDate(dailyOf(s).date)}：始値 ${money(s, dailyOf(s).open)}｜終値 ${money(s, dailyOf(s).close)}${has(dailyOf(s).prevClose) ? `（前日比 ${signed((dailyOf(s).close / dailyOf(s).prevClose - 1) * 100, 1)}%）` : ""}</p>` : ""}
               </div>
               <div class="p-stocks__lv">
                 <span class="p-stocks__lv-mode">${state.mode}</span>
