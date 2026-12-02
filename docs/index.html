@@ -6,14 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ダックス勇者の投資クエスト</title>
     <!-- ページの版（直したら日付を変える。下の css/js の ?v= もそろえる） -->
-    <meta name="app-version" content="2026-11-30">
+    <meta name="app-version" content="2026-12-02">
     <!-- ホーム画面に置いたとき、アプリっぽく表示する -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="ダックス勇者">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=2026-11-30">
+    <link rel="stylesheet" href="css/style.css?v=2026-12-02">
 </head>
 
 <body>
@@ -26,7 +26,7 @@
                     <div class="l-header__icon" id="headerDachs"></div>
                     <div>
                         <span class="c-badge c-badge--held" id="playChip">れんしゅう中</span>
-                        <p class="l-header__sub">データ：<span id="updated"></span> 更新｜<span id="week"></span><br>株価は、その前の営業日の終値</p>
+                        <p class="l-header__sub">データ：<span id="updated"></span> 更新｜<span id="week"></span><br>株価は、その前の営業日の終値<br><span id="dailyInfo"></span></p>
                     </div>
                 </div>
                 <div class="l-header__actions">
@@ -81,7 +81,7 @@
                     <ol class="p-guide__list">
                         <li><b>土曜日</b>：<b>もちもの</b>の「かう前にしらべる」で、損切りの候補をえらび、株数を決める（本番なら、ここで注文を入れる）</li>
                         <li><b>土曜日</b>：見送るなら、理由を書いてその場で「今回は見送る」</li>
-                        <li><b>月曜日</b>：「買う予定の値段」を<b>月曜日の朝の値段（始値）</b>に直して、理由を書いて「もっている株に入れる」</li>
+                        <li><b>月曜日</b>：「買う予定の値段」を<b>月曜日の朝の値段（始値）</b>に直して、理由を書いて「もっている株に入れる」（平日の10時すぎからは「○/○の始値を入れる」ボタンで入れられます）</li>
                     </ol>
                     <p class="p-guide__note">月曜日に記録しわすれても大丈夫。あとから証券会社のアプリや株価サイトで、その日の「始値」を見て入れればOK。土曜日に決めた損切りの値段は、月曜日の値段が少しちがっても変えない。月曜日の朝に大きく値段がずれて、損切りまでの幅が近すぎ・広すぎになったら、その週は見送るのも立派な判断です。</p>
 
@@ -270,6 +270,7 @@
                         <input type="date" name="review">
                     </label>
                 </form>
+                <div class="p-money__box" id="checkLatest"></div>
                 <div class="p-money__box" id="checkResult"></div>
                 <div class="p-check__btns">
                     <button class="c-button c-button--primary" type="button" id="checkAdd">この内容で「もっている株」に入れる</button>
@@ -504,9 +505,9 @@
 
     <div class="c-toast" id="toast" role="status" aria-live="polite"></div>
 
-    <script src="js/dachs.js?v=2026-11-30"></script>
-    <script src="js/judge.js?v=2026-11-30"></script>
-    <script src="js/main.js?v=2026-11-30"></script>
+    <script src="js/dachs.js?v=2026-12-02"></script>
+    <script src="js/judge.js?v=2026-12-02"></script>
+    <script src="js/main.js?v=2026-12-02"></script>
 </body>
 
 </html>

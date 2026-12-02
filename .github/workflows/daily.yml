@@ -1,0 +1,32 @@
+# 平日に、その日の値段（始値・終値）を取って docs/today.json を更新する
+name: 毎日の値段の更新
+
+on:
+  schedule:
+    # 平日 10:15（日本時間）＝ 1:15（UTC）：始値が決まったあと
+    - cron: "15 1 * * 1-5"
+    # 平日 16:00（日本時間）＝ 7:00（UTC）：終値が決まったあと
+    - cron: "0 7 * * 1-5"
+  # GitHubの画面から手動でも実行できるようにする
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install -r requirements.txt
+      - run: python daily.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add docs/today.json
+          git diff --cached --quiet || git commit -m "毎日の値段を更新（$(date +%Y-%m-%d)）"
+          git pull --rebase
+          git push

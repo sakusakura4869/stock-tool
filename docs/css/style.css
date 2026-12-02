@@ -255,6 +255,7 @@ a {
   bottom: calc(76px + 24px);
   z-index: 20;
   transform: translateX(-50%);
+  width: -moz-max-content;
   width: max-content;
   max-width: calc(100% - 32px);
   padding: 10px 16px;
@@ -898,6 +899,12 @@ a {
   }
 }
 
+.p-check__latest-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .p-holdings__list {
   display: grid;
   gap: 10px;
@@ -1434,4 +1441,4 @@ a {
   font-size: 12px;
   line-height: 1.7;
   color: #A9A9D6;
-}
+}/*# sourceMappingURL=style.css.map */

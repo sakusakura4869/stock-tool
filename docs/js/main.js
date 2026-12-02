@@ -179,6 +179,22 @@ const isYen = (s) => unit(s) !== "ドル";
 const money = (s, n) => `${fmt(n, isYen(s) ? 0 : 2)}${unit(s)}`;
 const yen = (n) => `${fmt(n)}円`;
 
+// ===== 毎日の値段（docs/today.json、平日に更新） =====
+// 週の分析（data.json）は土曜日のまま。こちらは「その日の始値・終値」だけ
+let TODAY = { updated: "", prices: {} };
+let WEEK_UPDATED = ""; // data.json の更新日（あとで入れる）
+
+// その銘柄の毎日の値段（週のデータより新しいときだけ使う）
+function dailyOf(s) {
+    const p = TODAY.prices && TODAY.prices[s["コード"]];
+    if (!p || !has(p.close)) return null;
+    return TODAY.updated.slice(0, 10) >= WEEK_UPDATED ? p : null;
+}
+// 今の値段：毎日の値段があればその終値、なければ週のデータの終値
+const nowPrice = (s) => (dailyOf(s) ? dailyOf(s).close : s["Close"]);
+// 「12/2」のような短い日付
+const shortDate = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "");
+
 // ドルを円に直す（ドル円の値は、データを読んだあとに入れる）
 let USDJPY = 150;
 const toYen = (s, n) => (isYen(s) ? n : n * USDJPY);
@@ -227,7 +243,7 @@ function holdingInfo(s) {
     const found = state.holdings.find((x) => x.code === s["コード"]);
     if (!found || !found.lots.length) return null;
     const h = { ...found, ...totals(found) }; // h.shares＝合計株数、h.cost＝平均取得単価
-    const close = s["Close"];
+    const close = nowPrice(s); // 毎日の値段があれば、それで損切り・利確までの距離を見る
     // 長期保有は、損切り・利確のラインを使わない
     if (h.term === "長期") {
         return {
@@ -697,10 +713,16 @@ fetch(`index.html?check=${Date.now()}`, { cache: "no-store" })
     })
     .catch(() => {}); // 電波がないときなどは何もしない
 
+// 毎日の値段は、なくても動くように（まだ作っていないときなど）
+const todayLoad = fetch("today.json", { cache: "no-store" })
+    .then((res) => (res.ok ? res.json() : null))
+    .catch(() => null);
+
 // データはいつも新しいものを読む（覚えている古いものを使わない）
 fetch("data.json", { cache: "no-store" })
     .then((res) => res.json())
     .then((data) => {
+        WEEK_UPDATED = data.updated;
         const weather = data.weather;
         const sectors = groupBySector(data.stocks);
         const m = Object.fromEntries(data.market.map((x) => [x["指標"], x]));
@@ -872,7 +894,7 @@ fetch("data.json", { cache: "no-store" })
               <p class="p-holdings__name">${s["銘柄"]} <span class="c-badge c-badge--${h.term === "長期" ? "info" : "up"}">${h.term}</span></p>
               <p class="p-holdings__pl p-holdings__pl--${info.plRate >= 0 ? "up" : "down"}">${signed(info.plRate, 1)}%</p>
             </div>
-            <p class="p-holdings__detail">${fmtShares(h.shares)}株｜平均取得単価 ${money(s, h.cost)} → 今 ${money(s, s["Close"])}｜損益 ${signed(info.plAmount, isYen(s) ? 0 : 2)}${unit(s)}</p>
+            <p class="p-holdings__detail">${fmtShares(h.shares)}株｜平均取得単価 ${money(s, h.cost)} → 今 ${money(s, nowPrice(s))}${dailyOf(s) ? `（${shortDate(dailyOf(s).date)}）` : ""}｜損益 ${signed(info.plAmount, isYen(s) ? 0 : 2)}${unit(s)}</p>
             ${h.term === "長期"
                 ? `<p class="p-holdings__detail">持つ理由：${h.reason || "（まだ書いていません）"}</p>`
                 : `<p class="p-holdings__detail">損切りライン ${money(s, info.stopPrice)}（-${h.stop}%）｜利確ライン ${money(s, info.takePrice)}（+${h.take}%）</p>`}
@@ -1036,7 +1058,7 @@ fetch("data.json", { cache: "no-store" })
             const h = state.holdings.find((x) => x.code === sellForm.elements.code.value);
             const s = h && data.stocks.find((x) => x["コード"] === h.code);
             sellForm.elements.shares.value = h ? totals(h).shares : "";
-            sellForm.elements.price.value = s ? (isYen(s) ? Math.round(s["Close"]) : s["Close"].toFixed(2)) : "";
+            sellForm.elements.price.value = s ? (isYen(s) ? Math.round(nowPrice(s)) : nowPrice(s).toFixed(2)) : "";
             document.getElementById("sellUnit").textContent = s ? unit(s) : "";
         };
         sellForm.elements.code.addEventListener("change", () => fillSellForm(sellForm.elements.code.value));
@@ -1204,7 +1226,35 @@ fetch("data.json", { cache: "no-store" })
         const setPrice = () => {
             const s = data.stocks.find((x) => x["コード"] === checkForm.elements.code.value);
             if (s) checkForm.elements.price.value = isYen(s) ? Math.round(s["Close"]) : s["Close"].toFixed(2);
+            renderLatest();
         };
+
+        // 最新の始値・終値のボタン（毎日の値段があるときだけ）
+        const renderLatest = () => {
+            const s = data.stocks.find((x) => x["コード"] === checkForm.elements.code.value);
+            const p = s && dailyOf(s);
+            const box = document.getElementById("checkLatest");
+            if (!p) {
+                box.innerHTML = `<p class="p-money__note">今入っているのは、土曜日の更新の値段（前の金曜日の終値）です。</p>`;
+                return;
+            }
+            box.innerHTML = `
+          <p class="p-money__note">最新の値段（${shortDate(p.date)}）：始値 ${money(s, p.open)}｜終値 ${money(s, p.close)}</p>
+          <div class="p-check__latest-btns">
+            <button class="c-button" type="button" data-latest="open">${shortDate(p.date)}の始値を入れる</button>
+            <button class="c-button" type="button" data-latest="close">${shortDate(p.date)}の終値を入れる</button>
+          </div>`;
+        };
+        document.getElementById("checkLatest").addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-latest]");
+            if (!btn) return;
+            const s = data.stocks.find((x) => x["コード"] === checkForm.elements.code.value);
+            const p = s && dailyOf(s);
+            if (!p) return;
+            const v = p[btn.dataset.latest];
+            checkForm.elements.price.value = isYen(s) ? Math.round(v) : v.toFixed(2);
+            renderCheck();
+        });
         setPrice();
         checkForm.addEventListener("change", (e) => {
             if (e.target.name === "code") {
@@ -1824,4 +1874,13 @@ ${recs.length ? recs.map(line).join("\n") : "まだありません"}
         showRoom(location.hash.slice(1));
 
         renderAll();
+
+        // 毎日の値段が読めたら、もう一度描き直す
+        todayLoad.then((t) => {
+            if (!t) return;
+            TODAY = t;
+            document.getElementById("dailyInfo").textContent = `毎日の値段：${t.updated} 更新`;
+            renderLatest();
+            renderAll();
+        });
     });
