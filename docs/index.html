@@ -6,14 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ダックス勇者の投資クエスト</title>
     <!-- ページの版（直したら日付を変える。下の css/js の ?v= もそろえる） -->
-    <meta name="app-version" content="2026-12-02-2">
+    <meta name="app-version" content="2026-12-05">
     <!-- ホーム画面に置いたとき、アプリっぽく表示する -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="ダックス勇者">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=2026-12-02-2">
+    <link rel="stylesheet" href="css/style.css?v=2026-12-05">
 </head>
 
 <body>
@@ -410,6 +410,31 @@
                     <li>Claudeに添付して「わたしのクセを教えて」と聞くこともできます</li>
                     <li class="p-money__down">持っている株と記録が入っているので、GitHubには上げない</li>
                 </ul>
+                <!-- スプシ（Googleスプレッドシート） -->
+                <div class="p-save__sheet">
+                    <p class="p-money__label">Googleスプレッドシート（PCとスマホで同じデータを使える）</p>
+                    <div class="p-save__btns">
+                        <button class="c-button c-button--primary" type="button" id="sheetSaveBtn">スプシにセーブ</button>
+                        <button class="c-button" type="button" id="sheetLoadBtn">スプシからロード</button>
+                    </div>
+                    <p class="p-money__note" id="sheetStatus"></p>
+                    <details class="p-holdings__panel" id="sheetSetWrap">
+                        <summary class="p-holdings__summary">スプシのせってい（この端末で1回だけ）</summary>
+                        <form class="p-holdings__form" id="sheetForm">
+                            <label class="p-holdings__field p-holdings__field--wide">
+                                <span>窓口のアドレス（Apps Script の「ウェブアプリのURL」）</span>
+                                <input type="url" name="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+                            </label>
+                            <label class="p-holdings__field p-holdings__field--wide">
+                                <span>あいことば</span>
+                                <input type="password" name="secret" autocomplete="off">
+                            </label>
+                            <p class="p-holdings__hint">この2つは、この端末のブラウザの中だけに覚えます（セーブファイルやGitHubには入りません）。PCとスマホで、それぞれ1回ずつ入れてね。</p>
+                            <button class="c-button c-button--primary p-holdings__submit" type="submit">せっていを保存</button>
+                        </form>
+                    </details>
+                </div>
+
                 <details class="p-holdings__panel">
                     <summary class="p-holdings__summary">文章でコピー／貼り付けてロード</summary>
                     <div class="p-holdings__transfer">
@@ -505,9 +530,9 @@
 
     <div class="c-toast" id="toast" role="status" aria-live="polite"></div>
 
-    <script src="js/dachs.js?v=2026-12-02-2"></script>
-    <script src="js/judge.js?v=2026-12-02-2"></script>
-    <script src="js/main.js?v=2026-12-02-2"></script>
+    <script src="js/dachs.js?v=2026-12-05"></script>
+    <script src="js/judge.js?v=2026-12-05"></script>
+    <script src="js/main.js?v=2026-12-05"></script>
 </body>
 
 </html>

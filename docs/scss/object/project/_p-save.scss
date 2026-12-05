@@ -21,3 +21,12 @@
     color: $color-text-sub;
   }
 }
+
+// スプシ（Googleスプレッドシート）
+.p-save__sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed $color-border;
+}

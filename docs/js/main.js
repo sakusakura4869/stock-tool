@@ -1736,6 +1736,75 @@ ${recs.length ? recs.map(line).join("\n") : "まだありません"}
             reader.readAsText(file);
         });
 
+        // ----- スプシ（Googleスプレッドシート）にセーブ／ロード -----
+        // 窓口のアドレスとあいことばは、この端末のブラウザの中だけに覚える（コードやセーブには入れない）
+        const sheetForm = document.getElementById("sheetForm");
+        const sheetConf = () => load("sheet", { url: "", secret: "" });
+        sheetForm.elements.url.value = sheetConf().url;
+        sheetForm.elements.secret.value = sheetConf().secret;
+        const sheetStatus = (text, bad = false) => {
+            const el = document.getElementById("sheetStatus");
+            el.textContent = text;
+            el.className = bad ? "p-money__warn p-money__warn--down" : "p-money__note";
+        };
+        const renderSheet = () => {
+            const last = load("lastSheetSave", null);
+            if (!sheetConf().url) sheetStatus("まだせっていしていません。下の「スプシのせってい」から入れてね");
+            else sheetStatus(last ? `前回のスプシセーブ：${new Date(last).toLocaleString("ja-JP")}` : "せってい済み。まだスプシにセーブしていません");
+        };
+        renderSheet();
+        sheetForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const url = sheetForm.elements.url.value.trim();
+            if (url && !/^https:\/\/script\.google\.com\//.test(url)) return showToast("アドレスは https://script.google.com/ で始まるものを入れてね");
+            save("sheet", { url, secret: sheetForm.elements.secret.value });
+            document.getElementById("sheetSetWrap").open = false;
+            showToast("スプシのせっていを保存しました");
+            renderSheet();
+        });
+
+        // スプシの窓口に送る（Content-Type を text/plain にすると、Apps Script にそのまま届く）
+        const callSheet = (body) => {
+            const { url, secret } = sheetConf();
+            if (!url) return Promise.reject(new Error("先に「スプシのせってい」を入れてね"));
+            return fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ ...body, secret }) })
+                .then((res) => res.json())
+                .then((v) => {
+                    if (!v.ok) throw new Error(v.error || "うまくいきませんでした");
+                    return v;
+                });
+        };
+
+        document.getElementById("sheetSaveBtn").addEventListener("click", (e) => {
+            const btn = e.currentTarget;
+            btn.disabled = true;
+            sheetStatus("スプシにセーブしています…");
+            callSheet({ action: "save", save: makeSave() })
+                .then(() => {
+                    save("lastSheetSave", new Date().toISOString());
+                    showToast("スプシにセーブしました");
+                    markSaved(); // 「前回のセーブ」も今日にする
+                    renderSheet();
+                })
+                .catch((err) => sheetStatus(`セーブできませんでした：${err.message}`, true))
+                .finally(() => { btn.disabled = false; });
+        });
+
+        document.getElementById("sheetLoadBtn").addEventListener("click", (e) => {
+            const btn = e.currentTarget;
+            if (!window.confirm("今のデータを、スプシにあるいちばん新しいセーブで上書きします。よいですか？")) return;
+            btn.disabled = true;
+            sheetStatus("スプシから読みこんでいます…");
+            callSheet({ action: "load" })
+                .then((v) => {
+                    applySave(v.save);
+                    afterLoad();
+                    showToast(`スプシからロードしました（${new Date(v.save.savedAt).toLocaleString("ja-JP")} のセーブ）`);
+                })
+                .catch((err) => sheetStatus(`ロードできませんでした：${err.message}`, true))
+                .finally(() => { btn.disabled = false; });
+        });
+
         // 文章でコピー／貼り付けてロード（ファイルが使いにくいとき）
         const transfer = document.getElementById("transferText");
         document.getElementById("exportBtn").addEventListener("click", () => {
