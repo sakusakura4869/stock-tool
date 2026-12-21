@@ -188,7 +188,15 @@ let WEEK_UPDATED = ""; // data.json の更新日（あとで入れる）
 function dailyOf(s) {
     const p = TODAY.prices && TODAY.prices[s["コード"]];
     if (!p || !has(p.close)) return null;
-    return TODAY.updated.slice(0, 10) >= WEEK_UPDATED ? p : null;
+    // 週のデータの終値は「更新日からさかのぼって、いちばん近い金曜日」の値段。
+    // 毎日の値段の日付がそれより古ければ、週のデータのほうが新しいので使わない
+    return p.date >= weekPriceDate() ? p : null;
+}
+// 週のデータの値段の日（更新日からさかのぼって、いちばん近い金曜日）
+function weekPriceDate() {
+    const d = new Date(`${WEEK_UPDATED}T00:00:00Z`);
+    while (d.getUTCDay() !== 5) d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
 }
 // 今の値段：毎日の値段があればその終値、なければ週のデータの終値
 const nowPrice = (s) => (dailyOf(s) ? dailyOf(s).close : s["Close"]);

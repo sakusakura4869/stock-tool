@@ -49,3 +49,4 @@ jobs:
           git diff --cached --quiet || git commit -m "週次レポートを更新（$(date +%Y-%m-%d)）"
           git pull --rebase
           git push
+          

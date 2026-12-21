@@ -32,7 +32,7 @@ for code in load_codes():
     try:
         # 直近10日分の日足（休みの日があっても、最新の営業日が入るように少し多めに取る）
         df = yf.Ticker(code).history(period="10d", interval="1d")
-        df = df.dropna(subset=["Open", "Close"])
+        df = df.dropna(subset=["Close"])  # 始値がまだ入っていない日もあるので、終値があれば使う
         if df.empty:
             print(f"{code}：データが取れませんでした")
             continue
@@ -49,6 +49,20 @@ for code in load_codes():
         print(f"{code}：{prices[code]['date']} 始値 {prices[code]['open']} 終値 {prices[code]['close']}")
     except Exception as e:  # 1銘柄で失敗しても、ほかは続ける
         print(f"{code}：エラー {e}")
+
+# 前の today.json より古い日付しか取れなかった銘柄は、前のデータを残す
+# （Yahoo!のデータが一時的に古いものを返すことがあるため。新しいほうを消さないように）
+try:
+    with open("docs/today.json", encoding="utf-8") as f:
+        old = json.load(f).get("prices", {})
+except (FileNotFoundError, json.JSONDecodeError):
+    old = {}
+for code, p in old.items():
+    if code in prices and p.get("date", "") > prices[code]["date"]:
+        print(f"{code}：取れたデータ（{prices[code]['date']}）が前より古いので、前の値段（{p['date']}）を残します")
+        prices[code] = p
+    elif code not in prices and code in load_codes():
+        prices[code] = p  # 今回取れなかった銘柄も、前の値段を残す
 
 out = {
     "updated": datetime.now(JST).strftime("%Y-%m-%d %H:%M"),  # 取ってきた日時（日本時間）
